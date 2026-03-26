@@ -1,22 +1,35 @@
-import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList } from 'react-native';
+import React, { useState, useCallback, useRef } from 'react';
+import { View, Text, StyleSheet, FlatList, Animated, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import * as Haptics from 'expo-haptics';
 import { getTransactions } from '../services/ledgerService';
+import { getStoreName } from '../services/storeNames';
 import AnimatedScreen from '../components/AnimatedScreen';
+import AnimatedPressable from '../components/AnimatedPressable';
 import colors from '../theme/colors';
 
 export default function LedgerScreen() {
     const [transactions, setTransactions] = useState([]);
+    const [refreshing, setRefreshing] = useState(false);
+
+    const loadData = async () => {
+        const txs = await getTransactions();
+        setTransactions(txs.reverse());
+    };
 
     useFocusEffect(
         useCallback(() => {
-            const load = async () => {
-                const txs = await getTransactions();
-                setTransactions(txs.reverse());
-            };
-            load();
+            loadData();
         }, [])
     );
+
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        await loadData();
+        setRefreshing(false);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }, []);
 
     const getRiskColor = (classification) => {
         switch (classification) {
@@ -28,35 +41,52 @@ export default function LedgerScreen() {
         }
     };
 
-    const renderItem = ({ item }) => (
-        <View style={styles.txCard}>
-            <View style={styles.txRow}>
-                <Text style={styles.txMerchant}>{item.merchant_id || item.receiver_id}</Text>
-                <Text style={styles.txAmount}>-₹{item.amount}</Text>
-            </View>
-            <View style={styles.txRow}>
-                <Text style={styles.txTime}>{new Date(item.timestamp).toLocaleString()}</Text>
-                <View style={styles.statusInline}>
+    const renderItem = ({ item, index }) => {
+        const isExpense = item.amount > 0;
+        
+        return (
+            <AnimatedPressable style={styles.txCard} onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            }}>
+                <View style={styles.txIconContainer}>
+                    <Text style={styles.txIcon}>{isExpense ? '??' : '??'}</Text>
+                </View>
+                <View style={styles.txDetails}>
+                    <Text style={styles.txMerchant}>{getStoreName(item.merchant_id || item.receiver_id)}</Text>
+                    <Text style={styles.txTime}>
+                        {new Date(item.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </Text>
                     {item.classification && (
-                        <View style={[styles.badge, { backgroundColor: getRiskColor(item.classification) + '22' }]}>
-                            <Text style={[styles.badgeText, { color: getRiskColor(item.classification) }]}>
-                                {item.classification}
-                            </Text>
+                        <View style={styles.badgeWrap}>
+                            <View style={[styles.badge, { backgroundColor: getRiskColor(item.classification) + '1A' }]}>
+                                <Text style={[styles.badgeText, { color: getRiskColor(item.classification) }]}>
+                                    {item.classification}
+                                </Text>
+                            </View>
                         </View>
                     )}
-                    <View style={[styles.dot, { backgroundColor: item.synced ? colors.risk.valid : colors.risk.honest }]} />
                 </View>
-            </View>
-        </View>
-    );
+                <View style={styles.txRight}>
+                    <Text style={[styles.txAmount, { color: isExpense ? colors.text.primary : colors.status.successFg }]}>
+                        {isExpense ? '-' : '+'}?{Math.abs(item.amount)}
+                    </Text>
+                    <View style={styles.syncStatusWrap}>
+                        <View style={[styles.dot, { backgroundColor: item.synced ? colors.risk.valid : colors.risk.honest }]} />
+                        <Text style={styles.syncStatusText}>{item.synced ? 'Synced' : 'Pending'}</Text>
+                    </View>
+                </View>
+            </AnimatedPressable>
+        );
+    };
 
     return (
-        <AnimatedScreen>
-        <View style={styles.container}>
-            <Text style={styles.title}>Transaction Ledger</Text>
-            <Text style={styles.subtitle}>Local audit trail with AI risk labels</Text>
+        <AnimatedScreen style={styles.wrapper}>
+            <View style={styles.header}>
+                <Text style={styles.title}>Ledger</Text>
+                <Text style={styles.subtitle}>Your transaction history</Text>
+            </View>
 
-            <View style={styles.summaryRow}>
+            <View style={styles.summaryContainer}>
                 <View style={styles.summaryCard}>
                     <Text style={styles.summaryLabel}>Total Tx</Text>
                     <Text style={styles.summaryValue}>{transactions.length}</Text>
@@ -64,76 +94,121 @@ export default function LedgerScreen() {
                 <View style={styles.summaryCard}>
                     <Text style={styles.summaryLabel}>Pending</Text>
                     <Text style={[styles.summaryValue, { color: colors.risk.honest }]}>
-                        {transactions.filter((tx) => !tx.synced).length}
-                    </Text>
-                </View>
-                <View style={styles.summaryCard}>
-                    <Text style={styles.summaryLabel}>Synced</Text>
-                    <Text style={[styles.summaryValue, { color: colors.risk.valid }]}>
-                        {transactions.filter((tx) => tx.synced).length}
+                        {transactions.filter((tx) => !tx.synced).length}        
                     </Text>
                 </View>
             </View>
 
-            {transactions.length === 0 ? (
-                <View style={styles.emptyCard}>
-                    <Text style={styles.emptyTitle}>No transactions yet</Text>
-                    <Text style={styles.empty}>Your local ledger entries will appear here after your first payment.</Text>
-                </View>
-            ) : (
-                <FlatList
-                    data={transactions}
-                    keyExtractor={(item) => item.transaction_id}
-                    renderItem={renderItem}
-                    contentContainerStyle={{ paddingBottom: 20 }}
-                />
-            )}
-        </View>
+            <View style={styles.listContainer}>
+                {transactions.length === 0 ? (
+                    <View style={styles.emptyCard}>
+                        <View style={styles.emptyIconWrap}>
+                            <Text style={styles.emptyIcon}>??</Text>
+                        </View>
+                        <Text style={styles.emptyTitle}>No History</Text>  
+                        <Text style={styles.empty}>Your local ledger entries will appear here after your first offline or online payment.</Text>
+                    </View>
+                ) : (
+                    <FlatList
+                        data={transactions}
+                        keyExtractor={(item) => item.transaction_id}
+                        renderItem={renderItem}
+                        contentContainerStyle={styles.listContent}
+                        showsVerticalScrollIndicator={false}
+                        refreshControl={
+                            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand.primary} />
+                        }
+                    />
+                )}
+            </View>
         </AnimatedScreen>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.bg.app, padding: 20, paddingTop: 52, paddingBottom: 32 },
-    title: { fontSize: 24, fontWeight: 'bold', color: colors.text.primary, marginBottom: 4 },
-    subtitle: { color: colors.text.secondary, marginBottom: 12, fontSize: 12 },
-    summaryRow: { flexDirection: 'row', marginBottom: 14 },
+    wrapper: { flex: 1, backgroundColor: colors.bg.app },
+    header: { paddingHorizontal: 24, paddingTop: 52, paddingBottom: 16 },
+    title: { fontSize: 32, fontWeight: '800', color: colors.text.primary, marginBottom: 4 },
+    subtitle: { color: colors.text.secondary, fontSize: 14, fontWeight: '500' }, 
+    summaryContainer: {
+        flexDirection: 'row',
+        paddingHorizontal: 24,
+        marginBottom: 24,
+        gap: 12,
+    },
     summaryCard: {
         flex: 1,
         backgroundColor: colors.bg.card,
-        borderWidth: 1,
-        borderColor: colors.border.subtle,
-        borderRadius: 12,
-        paddingVertical: 10,
-        paddingHorizontal: 10,
-        marginRight: 8,
+        borderRadius: 20,
+        paddingVertical: 16,
+        paddingHorizontal: 16,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.03,
+        shadowRadius: 8,
+        elevation: 2,
     },
-    summaryLabel: { color: colors.text.secondary, fontSize: 10, fontWeight: '700' },
-    summaryValue: { color: colors.text.primary, fontSize: 18, fontWeight: '800', marginTop: 2 },
+    summaryLabel: { color: colors.text.secondary, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+    summaryValue: { color: colors.text.primary, fontSize: 24, fontWeight: '900', marginTop: 8 },
+    listContainer: {
+        flex: 1,
+        backgroundColor: colors.bg.card,
+        borderTopLeftRadius: 30,
+        borderTopRightRadius: 30,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.05,
+        shadowRadius: 12,
+        elevation: 5,
+        paddingTop: 16,
+        overflow: 'hidden',
+    },
+    listContent: { paddingBottom: 40, paddingHorizontal: 20, paddingTop: 8 },
     emptyCard: {
-        marginTop: 28,
-        backgroundColor: colors.bg.card,
-        borderWidth: 1,
-        borderColor: colors.border.subtle,
-        borderRadius: 14,
-        padding: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 40,
+        marginTop: 40,
     },
-    emptyTitle: { color: colors.text.primary, fontWeight: '700', fontSize: 16, marginBottom: 6 },
-    empty: { color: colors.text.secondary, lineHeight: 18 },
+    emptyIconWrap: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: colors.bg.muted,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 20,
+    },
+    emptyIcon: { fontSize: 32 },
+    emptyTitle: { color: colors.text.primary, fontWeight: '800', fontSize: 20, marginBottom: 8 },
+    empty: { color: colors.text.secondary, lineHeight: 22, textAlign: 'center', fontSize: 14 },
     txCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
         backgroundColor: colors.bg.card,
-        borderRadius: 14,
-        padding: 16,
-        marginBottom: 12,
-        borderWidth: 1,
-        borderColor: colors.border.subtle,
+        paddingVertical: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border.subtle,
     },
-    txRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    txMerchant: { color: colors.text.primary, fontSize: 15, fontWeight: '700' },
-    txAmount: { color: colors.status.dangerFg, fontSize: 16, fontWeight: 'bold' },
-    txTime: { color: colors.text.secondary, fontSize: 11, marginTop: 4 },
-    statusInline: { flexDirection: 'row', alignItems: 'center' },
-    badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12 },
-    badgeText: { fontSize: 10, fontWeight: '600' },
-    dot: { width: 8, height: 8, borderRadius: 4, marginLeft: 8 },
+    txIconContainer: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: colors.bg.muted,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 16,
+    },
+    txIcon: { fontSize: 20 },
+    txDetails: { flex: 1, justifyContent: 'center' },
+    txMerchant: { color: colors.text.primary, fontSize: 16, fontWeight: '700', marginBottom: 4 },
+    txTime: { color: colors.text.secondary, fontSize: 12, fontWeight: '500' },       
+    badgeWrap: { flexDirection: 'row', marginTop: 6 },
+    badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },      
+    badgeText: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
+    txRight: { alignItems: 'flex-end', justifyContent: 'center' },
+    txAmount: { fontSize: 18, fontWeight: '800', marginBottom: 6 },
+    syncStatusWrap: { flexDirection: 'row', alignItems: 'center' },
+    dot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
+    syncStatusText: { color: colors.text.secondary, fontSize: 11, fontWeight: '600' }
 });

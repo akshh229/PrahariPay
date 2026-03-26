@@ -45,30 +45,33 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-(--color-bg-app) flex items-center justify-center p-4">
-      {/* Background glow */}
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full bg-[#f7e6d4] blur-[120px]" />
-      </div>
-
-      <div className="w-full max-w-md relative z-10">
+    <div
+      className="min-h-screen bg-[#f8f6f0] flex items-center justify-center p-4 relative"
+      style={{
+        backgroundImage: 'url("/login-bg.png")',
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat"
+      }}
+    >
+      <div className="w-full max-w-md relative z-10 animate-fade-in-up">
         {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="inline-flex h-16 w-16 rounded-2xl bg-(--color-primary) items-center justify-center text-white text-3xl font-bold mb-4 shadow-sm">
+        <div className="text-center mb-8 drop-shadow-md">
+          <div className="inline-flex h-16 w-16 rounded-3xl bg-(--color-primary) items-center justify-center text-white text-3xl font-bold mb-4 shadow-xl">
             P
           </div>
-          <h1 className="text-2xl font-bold text-(--color-text-primary)">PrahariPay</h1>
-          <p className="text-sm text-(--color-text-secondary) mt-1">
+          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">PrahariPay</h1>
+          <p className="text-sm text-gray-800 mt-2 font-medium bg-white/50 backdrop-blur-md py-1.5 px-4 rounded-full inline-block shadow-sm border border-white/60">
             AI-Powered Guardian Payment Protocol
           </p>
         </div>
 
         {/* Card */}
-        <div className="bg-(--color-bg-card) border border-(--color-border-subtle) rounded-2xl p-8 shadow-sm">
-          <h2 className="text-lg font-semibold text-(--color-text-primary) mb-1">
+        <div className="bg-white/60 backdrop-blur-xl border border-white/60 rounded-3xl p-8 shadow-[0_20px_60px_rgba(0,0,0,0.1)] transition-all hover:shadow-[0_20px_60px_rgba(0,0,0,0.15)]">
+          <h2 className="text-2xl font-bold text-gray-900 mb-1">
             {isRegister ? "Create Account" : "Welcome Back"}
           </h2>
-          <p className="text-sm text-(--color-text-secondary) mb-6">
+          <p className="text-sm text-gray-600 mb-8 font-medium">
             {isRegister
               ? "Register your merchant identity"
               : "Sign in to your merchant portal"}
@@ -83,18 +86,18 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Username */}
             <div>
-              <label className="block text-xs font-medium text-(--color-text-secondary) mb-2 uppercase tracking-wider">
+              <label className="block text-xs font-bold text-gray-700 mb-2 uppercase tracking-wider">
                 Prahari ID
               </label>
-              <div className="relative">
-                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-(--color-text-muted) text-xl">
+              <div className="relative group">
+                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-(--color-primary) transition-colors text-xl">
                   person
                 </span>
                 <input
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-[#f8f4ec] border border-(--color-border-subtle) text-(--color-text-primary) placeholder-[#b9b2a5] focus:outline-none focus:border-[#d7b68d] focus:ring-1 focus:ring-[#f4dfc4] transition"
+                  className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-white/70 backdrop-blur-sm border border-white/60 text-gray-900 placeholder-gray-400 focus:outline-none focus:border-(--color-primary)/70 focus:ring-4 focus:ring-(--color-primary)/10 shadow-sm transition-all hover:bg-white/90"
                   placeholder="Enter your Prahari ID"
                   required
                 />
@@ -103,18 +106,18 @@ export default function LoginPage() {
 
             {/* Password */}
             <div>
-              <label className="block text-xs font-medium text-(--color-text-secondary) mb-2 uppercase tracking-wider">
+              <label className="block text-xs font-bold text-gray-700 mb-2 uppercase tracking-wider">
                 Passphrase
               </label>
-              <div className="relative">
-                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-(--color-text-muted) text-xl">
+              <div className="relative group">
+                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-(--color-primary) transition-colors text-xl">
                   lock
                 </span>
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-[#f8f4ec] border border-(--color-border-subtle) text-(--color-text-primary) placeholder-[#b9b2a5] focus:outline-none focus:border-[#d7b68d] focus:ring-1 focus:ring-[#f4dfc4] transition"
+                  className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-white/70 backdrop-blur-sm border border-white/60 text-gray-900 placeholder-gray-400 focus:outline-none focus:border-(--color-primary)/70 focus:ring-4 focus:ring-(--color-primary)/10 shadow-sm transition-all hover:bg-white/90"
                   placeholder="Enter passphrase"
                   required
                 />
@@ -122,19 +125,20 @@ export default function LoginPage() {
             </div>
 
             {/* Merchant Toggle */}
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-(--color-text-secondary)">Merchant Mode</span>
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white/50 backdrop-blur-sm border border-white/60 transition-colors hover:bg-white/70">
+              <span className="text-sm font-bold text-gray-700 flex items-center gap-2 tracking-wide">
+                <span className="material-symbols-outlined text-lg text-(--color-primary)">storefront</span>
+                MERCHANT MODE
+              </span>
               <button
                 type="button"
                 onClick={() => setIsMerchant(!isMerchant)}
-                className={`relative w-12 h-6 rounded-full transition-colors ${
-                  isMerchant ? "bg-(--color-primary)" : "bg-[#ccc3b3]"
-                }`}
+                className={`relative w-14 h-7 rounded-full transition-all duration-300 shadow-inner ${isMerchant ? "bg-(--color-primary)" : "bg-gray-300"
+                  }`}
               >
                 <span
-                  className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
-                    isMerchant ? "translate-x-6" : ""
-                  }`}
+                  className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-300 ${isMerchant ? "translate-x-7" : ""
+                    }`}
                 />
               </button>
             </div>
@@ -143,23 +147,23 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl pp-btn-primary font-semibold transition disabled:opacity-50"
+              className="w-full py-4 mt-4 rounded-2xl bg-gradient-to-r from-(--color-primary) to-[#c44310] text-white font-bold text-[15px] shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 disabled:opacity-50 disabled:hover:translate-y-0"
             >
               {loading
                 ? "Processing..."
                 : isRegister
-                ? "Create Account"
-                : "Authenticate"}
+                  ? "Create Account"
+                  : "Sign In"}
             </button>
           </form>
 
-          <div className="mt-6 text-center">
+          <div className="mt-8 text-center border-t border-black/5 pt-6">
             <button
               onClick={() => {
                 setIsRegister(!isRegister);
                 setError("");
               }}
-              className="text-sm text-(--color-primary) hover:underline"
+              className="text-sm font-semibold text-gray-500 hover:text-(--color-primary) transition-colors"
             >
               {isRegister
                 ? "Already have an account? Sign in"

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Switch, Alert, ScrollView } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { getBalance, getTransactions, isOfflineMode, setOfflineMode } from '../services/ledgerService';
+import { getP2PStatus } from '../services/p2pService';
 import AnimatedScreen from '../components/AnimatedScreen';
 import AnimatedPressable from '../components/AnimatedPressable';
 import colors from '../theme/colors';
@@ -12,6 +13,7 @@ export default function DashboardScreen({ navigation }) {
     const [pendingCount, setPendingCount] = useState(0);
     const [transactionCount, setTransactionCount] = useState(0);
     const [lastRisk, setLastRisk] = useState('No alerts');
+    const [p2pStatus, setP2PStatus] = useState({ active: false, nearbyPeers: 0 });
 
     const loadDashboardState = async () => {
         const bal = await getBalance();
@@ -26,6 +28,7 @@ export default function DashboardScreen({ navigation }) {
         setPendingCount(pending);
         setTransactionCount(txs.length);
         setLastRisk(latestRiskTx ? latestRiskTx.classification : 'No alerts');
+        setP2PStatus(getP2PStatus());
     };
 
     useEffect(() => {
@@ -119,6 +122,12 @@ export default function DashboardScreen({ navigation }) {
                 <View style={styles.statusItem}>
                     <View style={[styles.dot, { backgroundColor: offline ? '#f59e0b' : '#22c55e' }]} />
                     <Text style={styles.statusText}>{offline ? 'Offline mode on' : 'Network synced'}</Text>
+                </View>
+                <View style={styles.statusItem}>
+                    <View style={[styles.dot, { backgroundColor: p2pStatus.active ? '#3b82f6' : '#9ca3af' }]} />
+                    <Text style={styles.statusText}>
+                        {p2pStatus.active ? `P2P: ${p2pStatus.nearbyPeers} nearby` : 'P2P: Off'}
+                    </Text>
                 </View>
             </View>
 

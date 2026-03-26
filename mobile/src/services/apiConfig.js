@@ -33,11 +33,11 @@ const extractExpoHost = () => {
 
 export const resolveApiBaseUrl = () => {
     const manual = normalizeApiBaseUrl(MANUAL_API_URL);
-    if (manual) {
-        return manual;
-    }
-
     if (__DEV__ && USE_LAN_DEV) {
+        if (manual && isPrivateIpv4(manual.replace(/^https?:\/\//, '').split('/')[0])) {
+            return manual;
+        }
+
         const expoHost = extractExpoHost();
         if (expoHost) {
             return `http://${expoHost}:8000/api/v1`;
@@ -52,6 +52,10 @@ export const resolveApiBaseUrl = () => {
         }
 
         return 'http://127.0.0.1:8000/api/v1';
+    }
+
+    if (manual) {
+        return manual;
     }
 
     return PROD_API_URL;

@@ -1,14 +1,17 @@
 """
 PrahariPay Ledger API
 Retrieve transaction history for a user.
+
+SECURITY FIX: /ledger/{user_id} now enforces that the caller
+can only read their own ledger (IDOR vulnerability patched).
 """
 
 import json
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_optional_user
+from app.core.deps import get_current_user
 from app.db.database import get_db
 from app.db.models import TransactionRecord, User
 
@@ -19,9 +22,23 @@ router = APIRouter()
 async def get_ledger(
     user_id: str,
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_user),
+    current_user: User = Depends(get_current_user),  # SECURITY: was get_optional_user
 ):
-    """Return all transactions where user_id is sender or receiver."""
+    """Return all transactions where user_id is sender or receiver.
+
+    SECURITY FIX: The endpoint previously accepted any user_id in the path,
+    allowing any authenticated (or unauthenticated) actor to enumerate any
+    user's full transaction history (classic IDOR). Now we enforce:
+      - JWT is mandatory (no more optional auth).
+      - The requested user_id must match the authenticated user's own id.
+    """
+    # Enforce ownership — you can only read YOUR own ledger
+    if user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only access your own transaction ledger",
+        )
+
     rows = (
         db.query(TransactionRecord)
         .filter(

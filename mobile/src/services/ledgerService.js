@@ -70,3 +70,32 @@ export const updateTransaction = async (txId, updates) => {
     const key = await scopedKey(LEDGER_KEY);
     await AsyncStorage.setItem(key, JSON.stringify(updated));
 };
+
+// --- Deduplication ---
+export const transactionExists = async (txId) => {
+    const existing = await getTransactions();
+    return existing.some((tx) => tx.transaction_id === txId);
+};
+
+// --- P2P Pending Balance ---
+const P2P_CREDITS_KEY = 'praharipay_p2p_credits';
+
+export const creditPendingBalance = async (amount) => {
+    const currentBalance = await getBalance();
+    await setBalance(currentBalance + amount);
+
+    // Track pending P2P credits separately for reconciliation
+    const creditsKey = await scopedKey(P2P_CREDITS_KEY);
+    const rawCredits = await AsyncStorage.getItem(creditsKey);
+    const credits = rawCredits ? JSON.parse(rawCredits) : { total: 0, count: 0 };
+    credits.total += amount;
+    credits.count += 1;
+    await AsyncStorage.setItem(creditsKey, JSON.stringify(credits));
+};
+
+export const getPendingP2PCredits = async () => {
+    const creditsKey = await scopedKey(P2P_CREDITS_KEY);
+    const raw = await AsyncStorage.getItem(creditsKey);
+    return raw ? JSON.parse(raw) : { total: 0, count: 0 };
+};
+

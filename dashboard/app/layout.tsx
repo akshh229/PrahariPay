@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import NotificationProvider from "./components/NotificationProvider";
 
 export const metadata: Metadata = {
   title: "PrahariPay — Merchant Dashboard",
@@ -27,6 +28,8 @@ export default function RootLayout({
       </head>
       <body className="antialiased bg-[var(--color-bg-app)] text-[var(--color-text-primary)] overflow-hidden">
         {children}
+        {/* Live transaction notifications — renders SSE toast overlay */}
+        <NotificationProvider />
       </body>
     </html>
   );

@@ -4,9 +4,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { saveTransaction, getBalance, setBalance, isOfflineMode } from '../services/ledgerService';
 import { syncSingleTransaction } from '../services/syncService';
+import { broadcastTransaction as broadcastP2P } from '../services/p2pService';
 import { generateUUID } from '../utils/uuid';
 import AnimatedScreen from '../components/AnimatedScreen';
 import AnimatedPressable from '../components/AnimatedPressable';
+import * as Haptics from 'expo-haptics';
 import colors from '../theme/colors';
 
 const tryJsonParse = (value) => {
@@ -74,14 +76,55 @@ export default function ScanQRScreen({ navigation }) {
     const [paymentAnimVisible, setPaymentAnimVisible] = useState(false);
     const [paymentAnimAmount, setPaymentAnimAmount] = useState(0);
     const [paymentAnimReceiver, setPaymentAnimReceiver] = useState('');
+    
+    // Animation states
     const transferProgress = useState(new Animated.Value(0))[0];
     const receiverPulse = useState(new Animated.Value(1))[0];
+    const scanLineAnim = useState(new Animated.Value(0))[0];
+    const cornerPulse = useState(new Animated.Value(1))[0];
+    const checkScale = useState(new Animated.Value(0))[0];
 
     useEffect(() => {
         if (!permission?.granted) {
             requestPermission();
         }
-    }, []);
+
+        // Loop scan beam animation
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(scanLineAnim, {
+                    toValue: 246, // Height of the box minus line height
+                    duration: 1800,
+                    easing: Easing.inOut(Easing.quad),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(scanLineAnim, {
+                    toValue: 0,
+                    duration: 1800,
+                    easing: Easing.inOut(Easing.quad),
+                    useNativeDriver: true,
+                }),
+            ])
+        ).start();
+
+        // Loop corner pulsing
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(cornerPulse, {
+                    toValue: 0.3,
+                    duration: 1000,
+                    easing: Easing.inOut(Easing.ease),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(cornerPulse, {
+                    toValue: 1,
+                    duration: 1000,
+                    easing: Easing.inOut(Easing.ease),
+                    useNativeDriver: true,
+                }),
+            ])
+        ).start();
+    }, [permission]);
 
     const playPaymentAnimation = (amount, receiver) =>
         new Promise((resolve) => {
@@ -90,6 +133,7 @@ export default function ScanQRScreen({ navigation }) {
             setPaymentAnimVisible(true);
             transferProgress.setValue(0);
             receiverPulse.setValue(1);
+            checkScale.setValue(0);
 
             Animated.sequence([
                 Animated.timing(transferProgress, {
@@ -98,23 +142,17 @@ export default function ScanQRScreen({ navigation }) {
                     easing: Easing.out(Easing.cubic),
                     useNativeDriver: true,
                 }),
-                Animated.spring(receiverPulse, {
-                    toValue: 1.18,
-                    friction: 4,
-                    tension: 70,
-                    useNativeDriver: true,
-                }),
-                Animated.spring(receiverPulse, {
+                Animated.spring(checkScale, {
                     toValue: 1,
                     friction: 5,
-                    tension: 65,
+                    tension: 80,
                     useNativeDriver: true,
                 }),
             ]).start(() => {
                 setTimeout(() => {
                     setPaymentAnimVisible(false);
                     resolve();
-                }, 200);
+                }, 800);
             });
         });
 
@@ -126,6 +164,7 @@ export default function ScanQRScreen({ navigation }) {
             const rawText = typeof data === 'string' ? data : JSON.stringify(data);
             const payload = parseQrPayload(rawText);
             if (!payload) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
                 const preview = (rawText || '').replace(/\s+/g, ' ').slice(0, 140);
                 Alert.alert('Invalid QR', `Scanned format not supported.\n\nData: ${preview || 'empty'}`);
                 setScanned(false);
@@ -138,6 +177,7 @@ export default function ScanQRScreen({ navigation }) {
             const parsedAmount = Number(rawAmount);
 
             if (!merchantId || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
                 Alert.alert('Invalid QR', 'This QR code is not a valid PrahariPay payment.');
                 setScanned(false);
                 return;
@@ -145,10 +185,14 @@ export default function ScanQRScreen({ navigation }) {
 
             const currentBalance = await getBalance();
             if (parsedAmount > currentBalance) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
                 Alert.alert('Insufficient Balance', `You need ₹${parsedAmount} but have ₹${currentBalance}`);
                 setScanned(false);
                 return;
             }
+
+            // Valid QR parsed
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
             const senderId = (await AsyncStorage.getItem('user_id')) || 'user_001';
 
@@ -169,6 +213,13 @@ export default function ScanQRScreen({ navigation }) {
             // Debit locally
             await setBalance(currentBalance - parsedAmount);
             await saveTransaction(transaction);
+
+            // Broadcast to nearby peers via P2P mesh (best-effort)
+            try {
+                await broadcastP2P(transaction);
+            } catch (e) {
+                console.warn('P2P broadcast failed (best-effort):', e?.message);
+            }
 
             const offline = await isOfflineMode();
 
@@ -235,10 +286,17 @@ export default function ScanQRScreen({ navigation }) {
 
             <View pointerEvents="none" style={styles.frameWrap}>
                 <View style={styles.scanFrame}>
-                    <View style={[styles.corner, styles.topLeft]} />
-                    <View style={[styles.corner, styles.topRight]} />
-                    <View style={[styles.corner, styles.bottomLeft]} />
-                    <View style={[styles.corner, styles.bottomRight]} />
+                    <Animated.View style={[styles.corner, styles.topLeft, { opacity: cornerPulse }]} />
+                    <Animated.View style={[styles.corner, styles.topRight, { opacity: cornerPulse }]} />
+                    <Animated.View style={[styles.corner, styles.bottomLeft, { opacity: cornerPulse }]} />
+                    <Animated.View style={[styles.corner, styles.bottomRight, { opacity: cornerPulse }]} />
+                    
+                    <Animated.View 
+                        style={[
+                            styles.scanLine, 
+                            { transform: [{ translateY: scanLineAnim }] }
+                        ]} 
+                    />
                 </View>
             </View>
 
@@ -254,38 +312,33 @@ export default function ScanQRScreen({ navigation }) {
             {paymentAnimVisible && (
                 <View style={styles.paymentOverlay}>
                     <View style={styles.paymentCard}>
+                        {/* Success spring checkmark is mounted but scales up at the end */}
+                        <Animated.View style={[styles.successBadgeWrap, { transform: [{ scale: checkScale }] }]}>
+                            <View style={styles.successBadge}>
+                                <Text style={styles.successIcon}>✓</Text>
+                            </View>
+                        </Animated.View>
+
                         <Text style={styles.paymentTitle}>Processing Payment</Text>
                         <Text style={styles.paymentAmount}>₹{paymentAnimAmount}</Text>
+                        <Text style={styles.paymentReceiver}>To: {paymentAnimReceiver}</Text>
 
-                        <View style={styles.paymentFlowRow}>
-                            <View style={styles.partyBubble}>
-                                <Text style={styles.partyLabel}>You</Text>
-                            </View>
-
-                            <View style={styles.trackArea}>
-                                <View style={styles.trackLine} />
-                                <Animated.View
-                                    style={[
-                                        styles.moneyDot,
-                                        {
-                                            transform: [
-                                                {
-                                                    translateX: transferProgress.interpolate({
-                                                        inputRange: [0, 1],
-                                                        outputRange: [0, 124],
-                                                    }),
-                                                },
-                                            ],
-                                        },
-                                    ]}
-                                >
-                                    <Text style={styles.moneyDotText}>₹</Text>
-                                </Animated.View>
-                            </View>
-
-                            <Animated.View style={[styles.partyBubble, { transform: [{ scale: receiverPulse }] }]}>
-                                <Text numberOfLines={1} style={styles.partyLabel}>{paymentAnimReceiver}</Text>
-                            </Animated.View>
+                        <View style={styles.progressBarContainer}>
+                            <Animated.View
+                                style={[
+                                    styles.progressBarFill,
+                                    {
+                                        transform: [
+                                            {
+                                                translateX: transferProgress.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [-240, 0], // assuming bar width 240
+                                                }),
+                                            },
+                                        ],
+                                    },
+                                ]}
+                            />
                         </View>
                     </View>
                 </View>
@@ -324,9 +377,23 @@ const styles = StyleSheet.create({
         width: 250,
         height: 250,
         borderRadius: 18,
-        backgroundColor: 'rgba(255,255,255,0.22)',
+        backgroundColor: 'rgba(255,255,255,0.05)',
         borderWidth: 1,
-        borderColor: 'rgba(111,107,98,0.32)',
+        borderColor: 'rgba(111,107,98,0.15)',
+        overflow: 'hidden',
+    },
+    scanLine: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: 0,
+        height: 4,
+        backgroundColor: colors.brand.primary,
+        shadowColor: colors.brand.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.8,
+        shadowRadius: 8,
+        elevation: 8,
     },
     corner: {
         position: 'absolute',
@@ -334,6 +401,7 @@ const styles = StyleSheet.create({
         height: 28,
         borderColor: colors.brand.primary,
         borderWidth: 4,
+        zIndex: 10,
     },
     topLeft: { top: -2, left: -2, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: 12 },
     topRight: { top: -2, right: -2, borderLeftWidth: 0, borderBottomWidth: 0, borderTopRightRadius: 12 },
@@ -383,53 +451,58 @@ const styles = StyleSheet.create({
         paddingHorizontal: 18,
     },
     paymentCard: {
-        borderRadius: 18,
+        borderRadius: 24,
         backgroundColor: colors.bg.card,
         borderWidth: 1,
         borderColor: colors.border.subtle,
-        padding: 20,
-    },
-    paymentTitle: { color: colors.text.primary, fontSize: 16, fontWeight: '700' },
-    paymentAmount: { color: colors.brand.primary, fontSize: 28, fontWeight: '800', marginTop: 4 },
-    paymentFlowRow: {
-        marginTop: 16,
-        flexDirection: 'row',
+        padding: 32,
         alignItems: 'center',
-        justifyContent: 'space-between',
+        width: 300,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.1,
+        shadowRadius: 20,
+        elevation: 10,
     },
-    partyBubble: {
-        width: 74,
-        height: 44,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.border.subtle,
-        backgroundColor: colors.bg.muted,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 8,
-    },
-    partyLabel: { color: colors.text.primary, fontSize: 11, fontWeight: '700' },
-    trackArea: {
-        width: 140,
-        height: 22,
-        justifyContent: 'center',
-    },
-    trackLine: {
-        height: 2,
-        borderRadius: 999,
+    paymentTitle: { color: colors.text.secondary, fontSize: 13, fontWeight: '700', marginTop: 16 },
+    paymentAmount: { color: colors.brand.primary, fontSize: 40, fontWeight: '900', marginTop: 4 },
+    paymentReceiver: { color: colors.text.primary, fontSize: 15, fontWeight: '600', marginTop: 4 },
+    progressBarContainer: {
+        width: 240,
+        height: 6,
         backgroundColor: colors.border.strong,
-        width: '100%',
+        borderRadius: 999,
+        marginTop: 24,
+        overflow: 'hidden',
     },
-    moneyDot: {
+    progressBarFill: {
+        width: 240,
+        height: '100%',
+        backgroundColor: colors.brand.primary,
+        borderRadius: 999,
         position: 'absolute',
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        backgroundColor: colors.status.successFg,
+        left: 0,
+        top: 0,
+    },
+    successBadgeWrap: {
+        position: 'absolute',
+        top: -30,
+        alignSelf: 'center',
+        zIndex: 10,
+    },
+    successBadge: {
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        backgroundColor: colors.status.successBg,
+        borderWidth: 3,
+        borderColor: '#caebd7',
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#caebd7',
     },
-    moneyDotText: { color: '#ffffff', fontSize: 11, fontWeight: '900' },
+    successIcon: {
+        color: colors.status.successFg,
+        fontSize: 32,
+        fontWeight: '900',
+    },
 });

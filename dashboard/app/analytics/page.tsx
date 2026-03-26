@@ -7,6 +7,7 @@ import {
   type MerchantSummary,
   type Transaction,
 } from "../services/api";
+import { getStoreName } from "../services/storeNames";
 
 export default function AnalyticsPage() {
   const [summary, setSummary] = useState<MerchantSummary | null>(null);
@@ -303,7 +304,7 @@ export default function AnalyticsPage() {
                       #{tx.transaction_id.slice(0, 8)}
                     </td>
                     <td className="px-5 py-3 text-sm font-semibold">₹{tx.amount}</td>
-                    <td className="px-5 py-3 text-xs text-(--color-text-secondary)">{tx.sender_id}</td>
+                      <td className="px-5 py-3 text-xs text-[var(--color-text-secondary)]">{getStoreName(tx.sender_id)}</td>
                     <td className="px-5 py-3">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${

@@ -11,6 +11,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AnimatedScreen from '../components/AnimatedScreen';
 import AnimatedPressable from '../components/AnimatedPressable';
+import { getP2PStatus, initP2P, stopP2P, loadPersistedStats } from '../services/p2pService';
 import colors from '../theme/colors';
 
 export default function SettingsScreen({ navigation }) {
@@ -18,18 +19,44 @@ export default function SettingsScreen({ navigation }) {
     const [offline, setOffline] = useState(true);
     const [aiGuard, setAiGuard] = useState(true);
     const [notifications, setNotifications] = useState(true);
+    const [p2pEnabled, setP2pEnabled] = useState(false);
+    const [p2pStats, setP2pStats] = useState({ messagesSent: 0, messagesReceived: 0, nearbyPeers: 0 });
 
     useEffect(() => {
         const load = async () => {
             const storedName = await AsyncStorage.getItem('username');
             if (storedName) setUsername(storedName);
+
+            // Load P2P status
+            const status = getP2PStatus();
+            setP2pEnabled(status.active);
+            setP2pStats({
+                messagesSent: status.stats.messagesSent,
+                messagesReceived: status.stats.messagesReceived,
+                nearbyPeers: status.nearbyPeers,
+            });
+            await loadPersistedStats();
         };
         load();
     }, []);
 
     const handleLogout = async () => {
+        await stopP2P();
         await AsyncStorage.multiRemove(['access_token', 'refresh_token', 'user_id', 'username']);
         navigation.replace('Login');
+    };
+
+    const handleP2PToggle = async (val) => {
+        if (val) {
+            const userId = await AsyncStorage.getItem('user_id');
+            if (userId) {
+                await initP2P(userId);
+                setP2pEnabled(true);
+            }
+        } else {
+            await stopP2P();
+            setP2pEnabled(false);
+        }
     };
 
     return (
@@ -61,6 +88,25 @@ export default function SettingsScreen({ navigation }) {
                 <AnimatedPressable style={styles.actionButton} onPress={() => navigation.navigate('Sync')}>
                     <Text style={styles.actionText}>Open Sync Center</Text>
                 </AnimatedPressable>
+            </View>
+
+            <View style={styles.card}>
+                <Text style={styles.cardTitle}>P2P Mesh Network</Text>
+                <SettingToggle label="Enable P2P sync" value={p2pEnabled} onChange={handleP2PToggle} />
+                <View style={styles.p2pStatsRow}>
+                    <View style={styles.p2pStat}>
+                        <Text style={styles.p2pStatValue}>{p2pStats.nearbyPeers}</Text>
+                        <Text style={styles.p2pStatLabel}>Nearby</Text>
+                    </View>
+                    <View style={styles.p2pStat}>
+                        <Text style={styles.p2pStatValue}>{p2pStats.messagesSent}</Text>
+                        <Text style={styles.p2pStatLabel}>Sent</Text>
+                    </View>
+                    <View style={styles.p2pStat}>
+                        <Text style={styles.p2pStatValue}>{p2pStats.messagesReceived}</Text>
+                        <Text style={styles.p2pStatLabel}>Received</Text>
+                    </View>
+                </View>
             </View>
 
             <AnimatedPressable style={styles.logoutButton} onPress={handleLogout}>
@@ -152,4 +198,15 @@ const styles = StyleSheet.create({
         marginTop: 8,
     },
     logoutText: { color: colors.text.inverse, fontWeight: '800' },
+    p2pStatsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        marginTop: 10,
+        paddingTop: 10,
+        borderTopWidth: 1,
+        borderTopColor: colors.border.subtle,
+    },
+    p2pStat: { alignItems: 'center' },
+    p2pStatValue: { color: colors.brand.primary, fontSize: 20, fontWeight: '800' },
+    p2pStatLabel: { color: colors.text.muted, fontSize: 10, fontWeight: '600', marginTop: 2 },
 });
