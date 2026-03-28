@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 const MANUAL_API_URL = process.env.EXPO_PUBLIC_API_URL;
 const USE_LAN_DEV = String(process.env.EXPO_PUBLIC_USE_LAN || '').toLowerCase() === 'true';
 const PROD_API_URL = 'https://praharipay.onrender.com/api/v1';
-const DEFAULT_DEV_API_URL = 'http://172.22.216.121:8000/api/v1';
+const DEFAULT_DEV_API_URL = 'http://172.25.105.101:8000/api/v1';
 
 const isPrivateIpv4 = (value) => {
     if (typeof value !== 'string') return false;
@@ -34,10 +34,6 @@ const extractExpoHost = () => {
 export const resolveApiBaseUrl = () => {
     const manual = normalizeApiBaseUrl(MANUAL_API_URL);
     if (__DEV__ && USE_LAN_DEV) {
-        if (manual && isPrivateIpv4(manual.replace(/^https?:\/\//, '').split('/')[0])) {
-            return manual;
-        }
-
         const expoHost = extractExpoHost();
         if (expoHost) {
             return `http://${expoHost}:8000/api/v1`;
@@ -45,6 +41,12 @@ export const resolveApiBaseUrl = () => {
 
         if (DEFAULT_DEV_API_URL) {
             return DEFAULT_DEV_API_URL;
+        }
+
+        // Keep manual URL as a final dev fallback to avoid stale cached env values
+        // taking priority over the currently reachable LAN backend.
+        if (manual && isPrivateIpv4(manual.replace(/^https?:\/\//, '').split('/')[0])) {
+            return manual;
         }
 
         if (Platform.OS === 'android') {

@@ -54,7 +54,7 @@ async def sync_transactions(
             "amount": tx.amount,
             "sender_id": tx.sender_id,
             "receiver_id": tx.receiver_id,
-            "timestamp": tx.timestamp,
+            "timestamp": tx.timestamp.isoformat(),
             "risk_score": analysis.get("risk_score"),
             "classification": analysis.get("classification"),
         }

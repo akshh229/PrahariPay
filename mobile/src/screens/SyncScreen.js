@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ActivityIndicator, Animated, Easing, Modal } fr
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import Constants from 'expo-constants';
-import { getTransactions, updateTransaction } from '../services/ledgerService'; 
+import { getTransactions, updateTransactions } from '../services/ledgerService'; 
 import { getSyncErrorMessage, syncTransactions } from '../services/syncService';
 import { broadcastP2PReceivedToBackend } from '../services/gossip';
 import { getP2PStatus } from '../services/p2pService';
@@ -69,16 +69,17 @@ export default function SyncScreen({ navigation }) {
 
         const response = await syncTransactions(transactions);
         if (response && response.results) {
+            const updatesByTxId = {};
             for (const result of response.results) {
-                await updateTransaction(result.transaction_id, {
+                updatesByTxId[result.transaction_id] = {
                     synced: true,
                     risk_score: result.risk_score,
                     classification: result.classification,
-                });
+                };
             }
-            
-            const remaining = Math.max(0, pendingCount - response.results.length);
-            setPendingCount(remaining);
+
+            const updatedLedger = await updateTransactions(updatesByTxId);
+            setPendingCount(updatedLedger.filter((tx) => !tx.synced).length);
 
             const p2pTxs = transactions.filter((tx) => tx.received_via_p2p);    
             if (p2pTxs.length > 0) {

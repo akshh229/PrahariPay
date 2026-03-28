@@ -29,18 +29,18 @@ export const initNotifications = async () => {
     try {
         const { status: existingStatus } = await Notifications.getPermissionsAsync();
 
-        if (existingStatus === 'granted') {
-            return true;
+        let grantedStatus = existingStatus;
+        if (existingStatus !== 'granted') {
+            const { status } = await Notifications.requestPermissionsAsync();
+            grantedStatus = status;
         }
 
-        const { status } = await Notifications.requestPermissionsAsync();
-
-        if (status !== 'granted') {
+        if (grantedStatus !== 'granted') {
             console.warn('[Notifications] Permission not granted');
             return false;
         }
 
-        // Android notification channel
+        // Always ensure Android channel exists before scheduling notifications.
         if (Platform.OS === 'android') {
             await Notifications.setNotificationChannelAsync('payments', {
                 name: 'Payment Notifications',
@@ -67,6 +67,11 @@ export const initNotifications = async () => {
  */
 export const showPaymentNotification = async ({ senderId, amount, transactionId }) => {
     try {
+        const ready = await initNotifications();
+        if (!ready) {
+            return;
+        }
+
         await Notifications.scheduleNotificationAsync({
             content: {
                 title: '💸 Offline Payment Received',

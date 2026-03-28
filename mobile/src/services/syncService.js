@@ -1,8 +1,14 @@
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { API_BASE_URL, API_TIMEOUT_MS } from './apiConfig';
 
-const DEV_FALLBACK_BASE_URLS = __DEV__
-    ? ['http://127.0.0.1:8000/api/v1', 'http://10.0.2.2:8000/api/v1']
+const API_HOST = API_BASE_URL.replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+const isLoopbackHost = ['127.0.0.1', 'localhost', '10.0.2.2'].includes(API_HOST);
+const DEV_FALLBACK_BASE_URLS = __DEV__ && isLoopbackHost
+    ? (Platform.OS === 'android'
+        ? ['http://10.0.2.2:8000/api/v1', 'http://127.0.0.1:8000/api/v1']
+        : ['http://127.0.0.1:8000/api/v1'])
     : [];
 
 const candidateBaseUrls = Array.from(
@@ -39,6 +45,12 @@ export const getSyncErrorMessage = (error) => {
         if (error.code === 'ECONNABORTED') {
             return 'Sync timed out. Check backend connection and retry.';
         }
+        if (error.response?.status === 401) {
+            return 'Sync requires login. Please sign in again and retry.';
+        }
+        if (error.response?.status === 403) {
+            return 'Some transactions are not owned by this account and cannot be synced from this device.';
+        }
         if (!error.response) {
             return `Could not reach backend. Tried: ${candidateBaseUrls.join(', ')}`;
         }
@@ -52,17 +64,43 @@ export const getSyncErrorMessage = (error) => {
         : 'Could not connect to server. Try again later.';
 };
 
+const buildSyncPayload = async (transactions) => {
+    const currentUserId = await AsyncStorage.getItem('user_id');
+    if (!currentUserId) {
+        throw new Error('Not logged in');
+    }
+
+    const syncable = transactions.filter((tx) => tx?.sender_id === currentUserId);
+    return { syncable };
+};
+
 const postSync = async (transactions) => {
+    const accessToken = await AsyncStorage.getItem('access_token');
+    if (!accessToken) {
+        throw new Error('Missing access token');
+    }
+
+    const { syncable } = await buildSyncPayload(transactions);
+    if (syncable.length === 0) {
+        return {
+            status: 'no_owned_transactions',
+            results: [],
+        };
+    }
+
     let lastError = null;
 
     for (const baseURL of candidateBaseUrls) {
         const syncClient = axios.create({
             baseURL,
             timeout: API_TIMEOUT_MS,
+            headers: {
+                Authorization: `Bearer ${accessToken}`,
+            },
         });
 
         try {
-            const response = await syncClient.post('/sync', transactions);
+            const response = await syncClient.post('/sync', syncable);
             return response.data;
         } catch (error) {
             lastError = error;

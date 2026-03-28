@@ -71,6 +71,18 @@ export const updateTransaction = async (txId, updates) => {
     await AsyncStorage.setItem(key, JSON.stringify(updated));
 };
 
+export const updateTransactions = async (updatesByTxId) => {
+    const existing = await getTransactions();
+    const updated = existing.map((tx) => {
+        const updates = updatesByTxId[tx.transaction_id];
+        return updates ? { ...tx, ...updates } : tx;
+    });
+
+    const key = await scopedKey(LEDGER_KEY);
+    await AsyncStorage.setItem(key, JSON.stringify(updated));
+    return updated;
+};
+
 // --- Deduplication ---
 export const transactionExists = async (txId) => {
     const existing = await getTransactions();

@@ -14,12 +14,18 @@ export default function LedgerScreen() {
 
     const loadData = async () => {
         const txs = await getTransactions();
-        setTransactions(txs.reverse());
+        setTransactions([...txs].reverse());
     };
 
     useFocusEffect(
         useCallback(() => {
             loadData();
+
+            const intervalId = setInterval(() => {
+                loadData();
+            }, 2000);
+
+            return () => clearInterval(intervalId);
         }, [])
     );
 

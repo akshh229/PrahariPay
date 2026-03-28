@@ -31,7 +31,7 @@ def unsubscribe(user_id: str, q: asyncio.Queue) -> None:
 
 async def publish(user_id: str, event_type: str, data: dict) -> None:
     """Push an event to every connected SSE queue for that user."""
-    payload = json.dumps({"type": event_type, "data": data})
+    payload = json.dumps({"type": event_type, "data": data}, default=str)
     dead: list[asyncio.Queue] = []
     for q in list(_subscribers.get(user_id, [])):
         try:

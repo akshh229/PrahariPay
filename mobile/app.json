@@ -14,6 +14,12 @@
           "icon": "./assets/icon.png",
           "color": "#e56a00"
         }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": true
+        }
       ]
     ],
     "splash": {
@@ -48,6 +54,11 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "e3cc77cf-9cef-4ee9-aeae-c62108ce3ace"
+      }
     }
   }
 }

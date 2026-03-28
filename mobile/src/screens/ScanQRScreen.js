@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { saveTransaction, getBalance, setBalance, isOfflineMode } from '../services/ledgerService';
 import { syncSingleTransaction } from '../services/syncService';
-import { broadcastTransaction as broadcastP2P } from '../services/p2pService';
+import { broadcastTransaction as broadcastP2P, getP2PDeliveryReadiness } from '../services/p2pService';
 import { generateUUID } from '../utils/uuid';
 import AnimatedScreen from '../components/AnimatedScreen';
 import AnimatedPressable from '../components/AnimatedPressable';
@@ -184,6 +184,19 @@ export default function ScanQRScreen({ navigation }) {
             }
 
             const currentBalance = await getBalance();
+            const offline = await isOfflineMode();
+            const p2pReady = getP2PDeliveryReadiness();
+
+            if (offline && !p2pReady.canDeliverNow) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                Alert.alert(
+                    'Peer not reachable offline',
+                    'No nearby PrahariPay peer is connected right now. Connect both phones and wait for peer discovery before sending offline.'
+                );
+                setScanned(false);
+                return;
+            }
+
             if (parsedAmount > currentBalance) {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
                 Alert.alert('Insufficient Balance', `You need ₹${parsedAmount} but have ₹${currentBalance}`);
@@ -220,8 +233,6 @@ export default function ScanQRScreen({ navigation }) {
             } catch (e) {
                 console.warn('P2P broadcast failed (best-effort):', e?.message);
             }
-
-            const offline = await isOfflineMode();
 
             if (!offline) {
                 // Online: sync immediately

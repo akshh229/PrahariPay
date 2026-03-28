@@ -14,12 +14,22 @@ export const getAuthErrorMessage = (error, fallbackMessage) => {
     }
 
     if (axios.isAxiosError(error)) {
+        const rawMessage = String(error.message || '');
+        const lowerMessage = rawMessage.toLowerCase();
+
+        // Android blocks plain HTTP by default unless cleartext is explicitly allowed.
+        if (lowerMessage.includes('cleartext') || lowerMessage.includes('err_cleartext_not_permitted')) {
+            return 'Android blocked HTTP traffic (cleartext). Ensure android:usesCleartextTraffic="true" is set in AndroidManifest.xml and rebuild the dev app, or use HTTPS.';
+        }
+
         if (error.code === 'ECONNABORTED') {
             return 'Request timed out. Check backend/network and try again.';
         }
 
         if (!error.response) {
-            return `Cannot reach backend at ${API_BASE_URL}. Ensure backend is running and accessible from this device.`;
+            const code = error.code ? ` code=${error.code}.` : '';
+            const message = rawMessage ? ` message=${rawMessage}.` : '';
+            return `Cannot reach backend at ${API_BASE_URL}.${code}${message} Ensure backend is running, phone and laptop are on the same LAN, and Windows firewall allows inbound on port 8000.`;
         }
 
         const detail = error.response.data?.detail;

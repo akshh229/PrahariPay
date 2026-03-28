@@ -19,9 +19,9 @@ import * as Haptics from 'expo-haptics';
 import AnimatedScreen from '../components/AnimatedScreen';
 import AnimatedPressable from '../components/AnimatedPressable';
 import { resolvePpayId, getPpayErrorMessage } from '../services/ppayService';
-import { saveTransaction, getBalance, setBalance } from '../services/ledgerService';
+import { saveTransaction, getBalance, setBalance, isOfflineMode } from '../services/ledgerService';
 import { broadcastTransaction } from '../services/gossip';
-import { broadcastTransaction as broadcastP2P } from '../services/p2pService';
+import { broadcastTransaction as broadcastP2P, getP2PDeliveryReadiness } from '../services/p2pService';
 import { generateUUID } from '../utils/uuid';
 import { signTransaction } from '../services/crypto';
 import colors from '../theme/colors';
@@ -33,6 +33,7 @@ export default function SendPpayScreen({ navigation }) {
     const [resolvedUser, setResolvedUser] = useState(null);
     const [resolving, setResolving] = useState(false);
     const [sending, setSending] = useState(false);
+    const [p2pReadiness, setP2PReadiness] = useState(getP2PDeliveryReadiness());
     
     // UI states
     const [isSuccess, setIsSuccess] = useState(false);
@@ -42,6 +43,13 @@ export default function SendPpayScreen({ navigation }) {
         const parsedAmount = Number(amount);
         return !!resolvedUser && Number.isFinite(parsedAmount) && parsedAmount > 0;
     }, [amount, resolvedUser]);
+
+    useEffect(() => {
+        const refreshReadiness = () => setP2PReadiness(getP2PDeliveryReadiness());
+        refreshReadiness();
+        const intervalId = setInterval(refreshReadiness, 2000);
+        return () => clearInterval(intervalId);
+    }, []);
 
     const normalizePpayId = (value) => {
         const clean = (value || '').trim().toLowerCase();
@@ -98,6 +106,18 @@ export default function SendPpayScreen({ navigation }) {
 
         const parsedAmount = Number(amount);
         const currentBalance = await getBalance();
+        const offline = await isOfflineMode();
+        const p2pReady = getP2PDeliveryReadiness();
+
+        if (offline && !p2pReady.canDeliverNow) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            Alert.alert(
+                'Peer not reachable offline',
+                'No nearby PrahariPay peer is connected right now. Connect both phones and wait for peer discovery before sending offline.'
+            );
+            return;
+        }
+
         if (parsedAmount > currentBalance) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
             Alert.alert(
@@ -215,6 +235,21 @@ export default function SendPpayScreen({ navigation }) {
                         />
                     </View>
 
+                    <View style={styles.p2pStatusRow}>
+                        <View
+                            style={[
+                                styles.p2pStatusBadge,
+                                p2pReadiness.canDeliverNow ? styles.p2pReadyBadge : styles.p2pNotReadyBadge,
+                            ]}
+                        >
+                            <Text style={styles.p2pStatusText}>
+                                {p2pReadiness.canDeliverNow
+                                    ? `P2P Ready (${p2pReadiness.nearbyPeers} peer${p2pReadiness.nearbyPeers === 1 ? '' : 's'})`
+                                    : 'P2P Not Ready'}
+                            </Text>
+                        </View>
+                    </View>
+
                     <View style={styles.formArea}>
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>To</Text>
@@ -328,6 +363,30 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.05,
         shadowRadius: 12,
         elevation: 5,
+    },
+    p2pStatusRow: {
+        alignItems: 'center',
+        marginTop: -10,
+        marginBottom: 10,
+    },
+    p2pStatusBadge: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 999,
+        borderWidth: 1,
+    },
+    p2pReadyBadge: {
+        backgroundColor: colors.status.successBg,
+        borderColor: colors.status.successFg,
+    },
+    p2pNotReadyBadge: {
+        backgroundColor: colors.status.warningBg,
+        borderColor: '#f2d299',
+    },
+    p2pStatusText: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: colors.text.primary,
     },
     inputGroup: {
         marginBottom: 8,
