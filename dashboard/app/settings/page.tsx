@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { fetchProfile, fetchTrustScore, generateKeys, type UserProfile } from "../services/api";
+import { clearStoredSession, fetchProfile, fetchTrustScore, generateKeys, type UserProfile } from "../services/api";
 
 function Toggle({
   enabled,
@@ -57,10 +57,7 @@ export default function SettingsPage() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("refresh_token");
-    localStorage.removeItem("user_id");
-    localStorage.removeItem("username");
+    clearStoredSession();
     router.push("/login");
   };
 

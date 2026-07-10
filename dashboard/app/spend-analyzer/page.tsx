@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   fetchConfidenceScore,
@@ -97,7 +97,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   OTHER: "Other",
 };
 
-export default function SpendAnalyzerPage() {
+function SpendAnalyzerPageContent() {
   const searchParams = useSearchParams();
   const [summary, setSummary] = useState<SpendSummary | null>(null);
   const [aiInsights, setAiInsights] = useState<AIInsight[]>([]);
@@ -441,5 +441,13 @@ export default function SpendAnalyzerPage() {
         confidence={confidenceScore}
       />
     </div>
+  );
+}
+
+export default function SpendAnalyzerPage() {
+  return (
+    <Suspense fallback={<div className="flex flex-col h-full overflow-y-auto bg-[var(--color-bg-app)]" />}>
+      <SpendAnalyzerPageContent />
+    </Suspense>
   );
 }

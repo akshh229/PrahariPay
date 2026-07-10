@@ -13,14 +13,13 @@
  *  - Supports queuing: multiple toasts stack upward
  */
 
-import { useEffect, useState } from "react";
 import { TransactionEvent } from "../hooks/useTransactionStream";
 
 interface Props {
-  event: TransactionEvent | null;
+  toasts: ToastEntry[];
 }
 
-interface ToastEntry {
+export interface ToastEntry {
   id: string;
   event: TransactionEvent;
 }
@@ -45,23 +44,7 @@ function formatAmount(amount: number): string {
   }).format(amount);
 }
 
-export default function TransactionToast({ event }: Props) {
-  const [toasts, setToasts] = useState<ToastEntry[]>([]);
-
-  // Push a new toast whenever 'event' changes (non-null)
-  useEffect(() => {
-    if (!event) return;
-    const entry: ToastEntry = {
-      id: event.transaction_id + "_" + Date.now(),
-      event,
-    };
-    setToasts((prev) => [...prev.slice(-4), entry]); // keep last 5
-    const timer = setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== entry.id));
-    }, 6_000);
-    return () => clearTimeout(timer);
-  }, [event]);
-
+export default function TransactionToast({ toasts }: Props) {
   if (toasts.length === 0) return null;
 
   return (

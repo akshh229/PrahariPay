@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { API_BASE_URL } from "../lib/apiBaseUrl";
 
 export interface TransactionEvent {
   transaction_id: string;
@@ -37,17 +38,28 @@ interface UseTransactionStreamReturn {
   connected: boolean;
 }
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+interface UseTransactionStreamOptions {
+  onTransaction?: (event: TransactionEvent) => void;
+}
+
+const BASE_URL = API_BASE_URL;
 
 const MAX_BACKOFF_MS = 30_000;
 
-export function useTransactionStream(token: string | null): UseTransactionStreamReturn {
+export function useTransactionStream(
+  token: string | null,
+  options: UseTransactionStreamOptions = {}
+): UseTransactionStreamReturn {
   const [lastEvent, setLastEvent] = useState<TransactionEvent | null>(null);
   const [connected, setConnected] = useState(false);
   const esRef = useRef<EventSource | null>(null);
   const retryMsRef = useRef(1_000);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onTransactionRef = useRef(options.onTransaction);
+
+  useEffect(() => {
+    onTransactionRef.current = options.onTransaction;
+  }, [options.onTransaction]);
 
   useEffect(() => {
     if (!token) return;
@@ -72,6 +84,7 @@ export function useTransactionStream(token: string | null): UseTransactionStream
           const parsed: SSEPayload = JSON.parse(e.data);
           if (parsed.type === "new_transaction") {
             setLastEvent(parsed.data);
+            onTransactionRef.current?.(parsed.data);
           }
         } catch {
           // Malformed payload — ignore

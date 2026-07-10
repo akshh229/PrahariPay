@@ -1,0 +1,110 @@
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of F:\PrahariPay\package-lock.json as the root directory.
+ To silence this warning, set `turbopack.root` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+ Detected additional lockfiles: 
+   * F:\PrahariPay\PrahariPay\dashboard\package-lock.json
+
+⨯ Error: ENOENT: no such file or directory, open 'F:\PrahariPay\PrahariPay\dashboard\.next\dev\server\app\page\build-manifest.json'
+    at ignore-listed frames {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'F:\\PrahariPay\\PrahariPay\\dashboard\\.next\\dev\\server\\app\\page\\build-manifest.json'
+}
+
+thread 'tokio-runtime-worker' (42176) panicked at C:\actions-runner\_work\next.js\next.js\turbopack\crates\turbo-tasks-backend\src\backend\operation\mod.rs:156:17:
+Failed to restore task data (corrupted database or bug): Meta for PageEndpoint::client_module (TaskId 391220))
+
+Caused by:
+    0: Looking up data for TaskId 391220 from database failed
+    1: Unable to open static sorted file referenced from 00002987.meta
+    2: Unable to open static sorted file 00002981.sst
+    3: The system cannot find the path specified. (os error 3)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'tokio-runtime-worker' (42176) panicked at C:\actions-runner\_work\next.js\next.js\turbopack\crates\turbo-tasks-backend\src\backend\operation\mod.rs:156:17:
+Failed to restore task data (corrupted database or bug): Meta for PageEndpoint::client_module (TaskId 391220))
+
+Caused by:
+    0: Looking up data for TaskId 391220 from database failed
+    1: Unable to open static sorted file referenced from 00002987.meta
+    2: Unable to open static sorted file 00002981.sst
+    3: The system cannot find the path specified. (os error 3)
+
+thread 'tokio-runtime-worker' (33304) panicked at C:\actions-runner\_work\next.js\next.js\turbopack\crates\turbo-tasks-backend\src\backend\mod.rs:1354:30:
+Failed to lookup task id: Looking up task id for CachedTaskType { native_fn: NativeFunction { name: "EsmAssetReference::get_referenced_asset", global_name: "turbopack-ecmascript@turbopack_ecmascript::references::esm::base::EsmAssetReference::get_referenced_asset", .. }, this: Some(RawVc::TaskCell(284375, "turbopack_ecmascript::references::esm::base::EsmAssetReference#14")), arg: () } from database failed
+
+Caused by:
+    0: Unable to open static sorted file referenced from 00002937.meta
+    1: Unable to open static sorted file 00002935.sst
+    2: The system cannot find the path specified. (os error 3)
+
+thread 'tokio-runtime-worker' (33304) panicked at C:\actions-runner\_work\next.js\next.js\turbopack\crates\turbo-tasks-backend\src\backend\operation\mod.rs:156:17:
+Failed to restore task data (corrupted database or bug): Meta for <CodeGenerationIssue as Issue>::file_path (TaskId 391233))
+
+Caused by:
+    0: Looking up data for TaskId 391233 from database failed
+    1: Unable to open static sorted file referenced from 00000217.meta
+    2: Unable to open static sorted file 00000214.sst
+    3: The system cannot find the path specified. (os error 3)
+
+thread 'tokio-runtime-worker' (33304) panicked at C:\actions-runner\_work\next.js\next.js\turbopack\crates\turbo-tasks-backend\src\backend\operation\mod.rs:156:17:
+Failed to restore task data (corrupted database or bug): Meta for <CodeGenerationIssue as Issue>::file_path (TaskId 391233))
+
+Caused by:
+    0: Looking up data for TaskId 391233 from database failed
+    1: Unable to open static sorted file referenced from 00000217.meta
+    2: Unable to open static sorted file 00000214.sst
+    3: The system cannot find the path specified. (os error 3)
+⨯ Error: ENOENT: no such file or directory, open 'F:\PrahariPay\PrahariPay\dashboard\.next\dev\server\app\page\build-manifest.json'
+    at ignore-listed frames {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'F:\\PrahariPay\\PrahariPay\\dashboard\\.next\\dev\\server\\app\\page\\build-manifest.json'
+}
+⨯ Error: ENOENT: no such file or directory, open 'F:\PrahariPay\PrahariPay\dashboard\.next\dev\server\app\page\build-manifest.json'
+    at ignore-listed frames {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'F:\\PrahariPay\\PrahariPay\\dashboard\\.next\\dev\\server\\app\\page\\build-manifest.json'
+}
+⨯ Error: ENOENT: no such file or directory, open 'F:\PrahariPay\PrahariPay\dashboard\.next\dev\server\app\generate-qr\page\build-manifest.json'
+    at ignore-listed frames {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'F:\\PrahariPay\\PrahariPay\\dashboard\\.next\\dev\\server\\app\\generate-qr\\page\\build-manifest.json'
+}
+
+thread 'tokio-runtime-worker' (7744) panicked at C:\actions-runner\_work\next.js\next.js\turbopack\crates\turbo-tasks-backend\src\backend\mod.rs:1354:30:
+Failed to lookup task id: Looking up task id for CachedTaskType { native_fn: NativeFunction { name: "EsmAssetReference::get_referenced_asset", global_name: "turbopack-ecmascript@turbopack_ecmascript::references::esm::base::EsmAssetReference::get_referenced_asset", .. }, this: Some(RawVc::TaskCell(284375, "turbopack_ecmascript::references::esm::base::EsmAssetReference#14")), arg: () } from database failed
+
+Caused by:
+    0: Unable to open static sorted file referenced from 00002937.meta
+    1: Unable to open static sorted file 00002935.sst
+    2: The system cannot find the path specified. (os error 3)
+⨯ Error: ENOENT: no such file or directory, open 'F:\PrahariPay\PrahariPay\dashboard\.next\dev\server\app\generate-qr\page\build-manifest.json'
+    at ignore-listed frames {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'F:\\PrahariPay\\PrahariPay\\dashboard\\.next\\dev\\server\\app\\generate-qr\\page\\build-manifest.json'
+}
+⨯ Error: ENOENT: no such file or directory, open 'F:\PrahariPay\PrahariPay\dashboard\.next\dev\server\app\page\build-manifest.json'
+    at ignore-listed frames {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'F:\\PrahariPay\\PrahariPay\\dashboard\\.next\\dev\\server\\app\\page\\build-manifest.json'
+}
+⨯ Error: ENOENT: no such file or directory, open 'F:\PrahariPay\PrahariPay\dashboard\.next\dev\server\app\page\build-manifest.json'
+    at ignore-listed frames {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'F:\\PrahariPay\\PrahariPay\\dashboard\\.next\\dev\\server\\app\\page\\build-manifest.json'
+}
+^C^C

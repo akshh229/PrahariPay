@@ -11,26 +11,25 @@ from sqlalchemy.orm import sessionmaker
 from app.db.database import Base, get_db
 from app.main import app
 
-SQLALCHEMY_TEST_URL = "sqlite:///./test_praharipay.db"
-
-engine = create_engine(
-    SQLALCHEMY_TEST_URL, connect_args={"check_same_thread": False}
-)
-TestingSessionLocal = sessionmaker(
-    autocommit=False, autoflush=False, bind=engine
-)
-
-
 @pytest.fixture(scope="function")
-def db_session():
+def db_session(tmp_path):
     """Create a fresh database for each test."""
+    db_path = tmp_path / "test_praharipay.db"
+    engine = create_engine(
+        f"sqlite:///{db_path}",
+        connect_args={"check_same_thread": False},
+    )
+    testing_session_local = sessionmaker(
+        autocommit=False, autoflush=False, bind=engine
+    )
+
     Base.metadata.create_all(bind=engine)
-    session = TestingSessionLocal()
+    session = testing_session_local()
     try:
         yield session
     finally:
         session.close()
-        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
 
 
 @pytest.fixture(scope="function")

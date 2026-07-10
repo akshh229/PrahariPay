@@ -1,4 +1,7 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+import { API_BASE_URL, APNA_RASHI_PARTNER_TOKEN } from "../lib/apiBaseUrl";
+
+export const API_URL = API_BASE_URL;
+export const AUTH_STATE_CHANGE_EVENT = 'praharipay-auth-state-changed';
 
 let refreshPromise: Promise<string | null> | null = null;
 
@@ -15,12 +18,34 @@ const shouldSkipRefresh = (url: string): boolean => {
     return url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh');
 };
 
-const clearSession = () => {
+export interface TokenResponse {
+    access_token: string;
+    refresh_token: string;
+    user_id: string;
+    username: string;
+}
+
+const emitAuthStateChanged = () => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new Event(AUTH_STATE_CHANGE_EVENT));
+};
+
+export const clearStoredSession = () => {
     if (typeof window === 'undefined') return;
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('user_id');
     localStorage.removeItem('username');
+    emitAuthStateChanged();
+};
+
+export const storeSession = (data: TokenResponse) => {
+    if (typeof window === 'undefined') return;
+    localStorage.setItem('access_token', data.access_token);
+    localStorage.setItem('refresh_token', data.refresh_token);
+    localStorage.setItem('user_id', data.user_id);
+    localStorage.setItem('username', data.username);
+    emitAuthStateChanged();
 };
 
 const refreshAccessToken = async (): Promise<string | null> => {
@@ -39,18 +64,15 @@ const refreshAccessToken = async (): Promise<string | null> => {
             });
 
             if (!res.ok) {
-                clearSession();
+                clearStoredSession();
                 return null;
             }
 
             const data = (await res.json()) as TokenResponse;
-            localStorage.setItem('access_token', data.access_token);
-            localStorage.setItem('refresh_token', data.refresh_token);
-            localStorage.setItem('user_id', data.user_id);
-            localStorage.setItem('username', data.username);
+            storeSession(data);
             return data.access_token;
         } catch {
-            clearSession();
+            clearStoredSession();
             return null;
         }
     })();
@@ -75,13 +97,6 @@ export async function authFetch(url: string, opts: RequestInit = {}): Promise<Re
     }
 
     return fetch(url, { ...opts, headers: buildHeaders(opts, nextToken) });
-}
-
-export interface TokenResponse {
-    access_token: string;
-    refresh_token: string;
-    user_id: string;
-    username: string;
 }
 
 export interface UserProfile {
@@ -383,7 +398,7 @@ export const fetchLoanApplications = async (): Promise<LoanApplicationListRespon
 export const simulateApnaRashiStatusUpdate = async (
     payload: SimulateApnaRashiStatusRequest,
 ): Promise<ApplyLoanApnaRashiResponse> => {
-    const partnerToken = process.env.NEXT_PUBLIC_APNA_RASHI_PARTNER_TOKEN || 'apna-rashi-dev-token';
+    const partnerToken = APNA_RASHI_PARTNER_TOKEN;
     let res = await fetch(`${API_URL}/loans/apnarashi-callback`, {
         method: 'POST',
         headers: {

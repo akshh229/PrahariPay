@@ -1,0 +1,5 @@
+NgrokClientError: failed to start tunnel
+    at NgrokClient.request (C:\Users\King\AppData\Roaming\npm\node_modules\@expo\ngrok\src\client.js:33:23)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async connectRetry (C:\Users\King\AppData\Roaming\npm\node_modules\@expo\ngrok\index.js:30:22)
+    at async [stdin]:5:14

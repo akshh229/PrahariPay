@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getStoreName } from "../services/storeNames";
 import {
@@ -14,7 +14,7 @@ import {
 
 const FILTERS = ["All", "Valid", "Suspicious", "Likely Fraud"];
 
-export default function TransactionsPage() {
+function TransactionsPageContent() {
   const searchParams = useSearchParams();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [filterOverride, setFilterOverride] = useState<string | null>(null);
@@ -172,7 +172,7 @@ export default function TransactionsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((tx, i) => (
+              {filtered.map((tx) => (
                 <tr
                   key={tx.transaction_id}
                   onClick={() => setSelected(tx)}
@@ -310,5 +310,13 @@ export default function TransactionsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function TransactionsPage() {
+  return (
+    <Suspense fallback={<div className="flex h-full bg-[var(--color-bg-card)]" />}>
+      <TransactionsPageContent />
+    </Suspense>
   );
 }
