@@ -1,0 +1,84 @@
+%% PrahariPay — Entity-Relationship model (Mermaid ER diagram)
+%% Render: mmdc -i 04_er_model.mmd -o 04_er_model.svg
+erDiagram
+    users ||--o{ transactions : "sends / receives"
+    users ||--o{ guardians : "designates"
+    users ||--o{ budget_thresholds : "sets"
+    users ||--o{ recovery_requests : "owns"
+    users ||--o{ loan_applications : "applies (merchant)"
+    transactions ||--|| used_tokens : "token_id (UNIQUE)"
+    transactions ||--o| spend_snapshots : "aggregated by category"
+    recovery_requests ||--o{ recovery_approvals : "approved by guardians"
+    transactions ||..o{ gossip_messages : "soft ref (may precede reconcile)"
+
+    users {
+        string id PK "uuid"
+        string username UK
+        string hashed_password "bcrypt"
+        text public_key "ECDSA P-256 PEM"
+        float balance "default 100000"
+        float offline_credit_limit "default 2000"
+        float trust_score "default 1.0"
+        bool is_merchant
+    }
+    transactions {
+        string transaction_id UK
+        string sender_id FK
+        string receiver_id FK
+        float amount
+        datetime timestamp
+        string token_id
+        int propagated_to_peers
+        float risk_score
+        string classification
+        text risk_flags "JSON"
+        string category
+    }
+    used_tokens {
+        string token_id UK "double-spend backstop"
+        string transaction_id
+    }
+    guardians {
+        string user_id FK
+        string guardian_id FK
+        string status "active|revoked"
+    }
+    recovery_requests {
+        string id PK
+        string status "pending|approved|expired"
+        int approvals
+        int required_approvals "default 3"
+        text new_public_key
+        datetime expires_at
+    }
+    recovery_approvals {
+        string recovery_id FK
+        string guardian_id "deduped per guardian"
+    }
+    budget_thresholds {
+        string user_id FK
+        string category
+        float monthly_limit
+        bool alert_enabled
+    }
+    spend_snapshots {
+        string user_id FK
+        string period_type
+        string category
+        float total_amount
+    }
+    gossip_messages {
+        string message_id UK
+        string transaction_id
+        string source_peer_id
+        text payload "JSON"
+        int hops
+    }
+    loan_applications {
+        string id PK
+        string partner "APNA_RASHI_BANK"
+        float requested_amount
+        int confidence_score
+        string confidence_band
+        string status "FSM"
+    }

@@ -1,0 +1,24 @@
+%% PrahariPay — Reconciliation decision flow (Mermaid flowchart)
+%% Render: mmdc -i 03_reconciliation_flow.mmd -o 03_reconciliation_flow.svg
+flowchart TD
+    START([tx arrives at /sync]) --> IDEM{transaction_id<br/>already stored?}
+    IDEM -->|yes| RET1[return stored verdict<br/>idempotent · no side effects]
+    IDEM -->|no| SCORE["evaluate f1..f7<br/>r = min(Σ wᵢ·fᵢ , 1.0)"]
+    SCORE --> CLS["class = classify(r)"]
+    CLS --> DUP{DUPLICATE_TOKEN<br/>in flags?}
+    DUP -->|yes| SKIP[skip used_token insert<br/>token already spent]
+    DUP -->|no| INS["INSERT used_token (UNIQUE)"]
+    INS --> IERR{IntegrityError?}
+    IERR -->|yes race| RB[rollback → return stored verdict]
+    IERR -->|no| PERSIST["persist TransactionRecord<br/>category = categorize(tx)"]
+    SKIP --> PERSIST
+    PERSIST --> TRUST["Δtrust(sender, class)<br/>Fraud −0.20 · Susp −0.05 · Valid +0.01<br/>clamp[0,1]"]
+    TRUST --> PUB["event_bus.publish → SSE"]
+    PUB --> RET2([return r, class, flags])
+
+    classDef good fill:#eafbea,stroke:#22a06b
+    classDef warn fill:#fff6e5,stroke:#d9822b
+    classDef bad fill:#ffecec,stroke:#e5484d
+    class RET1,RET2,PERSIST good
+    class DUP,IERR,IDEM warn
+    class RB,SKIP bad

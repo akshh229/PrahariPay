@@ -1,0 +1,34 @@
+/* PrahariPay — Gossip mesh propagation + reconstruction (Graphviz)
+   Render: dot -Tsvg 07_gossip_mesh.dot -o 07_gossip_mesh.svg */
+digraph gossip {
+    rankdir=LR;
+    node [fontname="Helvetica", style=filled, color="#3b82f6", fillcolor="#e8f4ff"];
+    edge [fontname="Helvetica", fontsize=10];
+
+    subgraph cluster_mesh {
+        label="OFFLINE BLE MESH  (relay_ttl decrements per hop)";
+        style=dashed; color="#888";
+        A [label="A (payer)\nDEVICE LOST", fillcolor="#ffecec", color="#e5484d"];
+        B [label="B"]; C [label="C"]; D [label="D"];
+        A -> B [label="ttl=3"];
+        B -> C [label="ttl=2"];
+        C -> D [label="ttl=1"];
+        D -> D [label="ttl=0: stop", color="#e5484d", fontcolor="#e5484d"];
+    }
+
+    subgraph cluster_server {
+        label="SERVER  (when any peer syncs)";
+        style=dashed; color="#22a06b";
+        node [color="#22a06b", fillcolor="#eafbea"];
+        GS [label="gossip_messages\ntx_X @ {B, C, D}\nhops, payload", shape=box];
+        RC [label="reconstruct(tx_X)\n→ earliest payload +\n{gossip_copies, sources[], first_seen}", shape=box];
+        GS -> RC;
+    }
+
+    B -> GS [label="/gossip (first to reconnect)", style=bold, color="#22a06b"];
+    C -> GS [style=dotted, color="#22a06b"];
+    D -> GS [style=dotted, color="#22a06b"];
+
+    note [shape=note, fillcolor="#fff6e5", color="#d9822b",
+          label="Survivability: a tx seen by k peers\nsurvives loss of any k-1 of them (+ the payer)."];
+}

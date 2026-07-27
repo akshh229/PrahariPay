@@ -1,0 +1,27 @@
+%% PrahariPay — Offline pay → mesh → deferred reconciliation (Mermaid sequence)
+%% Render: mmdc -i 02_sync_sequence.mmd -o 02_sync_sequence.svg
+sequenceDiagram
+    autonumber
+    participant A as Payer (offline)
+    participant B as Payee (offline)
+    participant S as Server (later, online)
+
+    Note over A: build tx{id, token_id, amt, ts}
+    A->>A: sig = sign(tx, privKey)
+    A->>A: append to ledger, debit balance
+    A-->>B: BLE broadcast(tx), relay_ttl=3
+    B->>B: type/version/relevance check
+    B->>B: dedup by transaction_id
+    B->>B: credit pending P2P balance
+    B->>B: append to ledger (synced=false)
+    Note over B: if not addressed & ttl>0:<br/>relay_ttl-- , re-broadcast
+
+    Note over A,S: … connectivity returns …
+    A->>S: POST /sync [tx] (JWT)
+    S->>S: auth: sender_id == caller? else 403
+    S->>S: reconcile: r=min(Σ wᵢfᵢ,1.0)
+    S->>S: classify(r), INSERT used_token (UNIQUE)
+    S->>S: categorize(tx), delta trust(sender)
+    S-->>A: {r, classification, flags}
+    A->>A: mark tx.synced=true
+    S-->>S: event_bus.publish to SSE to dashboard

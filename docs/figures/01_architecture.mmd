@@ -1,0 +1,44 @@
+%% PrahariPay — System Architecture (Mermaid flowchart)
+%% Render: mmdc -i 01_architecture.mmd -o 01_architecture.svg
+flowchart TB
+    subgraph MOBILE["📱 Mobile Client (React Native / Expo)"]
+        PE["Offline Pay Engine<br/>sign + optimistic debit"]
+        LG["Local Ledger<br/>AsyncStorage · append-only"]
+        MESH["BLE P2P Mesh<br/>central + peripheral<br/>relay_ttl=3 · 512B chunks"]
+        SA1["On-device Spend Analyzer"]
+        SY["Smart Sync<br/>owner-filtered · JWT"]
+        GC["Guardian / Recovery Client"]
+        PE --> LG --> MESH
+        LG --> SA1
+        LG --> SY
+    end
+
+    subgraph BACKEND["🧠 Backend (FastAPI / Uvicorn)"]
+        RE["AI Reconciliation Engine<br/>f1..f7 → r=min(Σwᵢfᵢ,1) → classify → Δtrust"]
+        AN["Anomaly Engine<br/>collusion · circular DFS · burst"]
+        SA2["Spend Analyzer<br/>categorize · 8 insights · confidence 300-900"]
+        GR["Guardian Manager<br/>3-of-5 quorum · 48h · key rotation"]
+        GS["Gossip Store + Reconstruction<br/>hops ≤ 5"]
+        DB[("SQLite / PostgreSQL<br/>SQLAlchemy ORM")]
+        RE --> DB
+        AN --> DB
+        SA2 --> DB
+        GR --> DB
+        GS --> DB
+    end
+
+    subgraph DASH["📊 Dashboard (Next.js 16 / React 19)"]
+        FEED["Live tx feed · RiskBadge · AIInsightsFeed<br/>ConfidenceScoreCard · ApnaRashi Loans"]
+    end
+
+    SY -->|"HTTPS · JWT · sender==caller"| RE
+    MESH -.->|"when online: /gossip"| GS
+    SA2 -->|"confidence → loan flow"| GR
+    RE -->|"event_bus.publish → SSE (15s heartbeat)"| FEED
+
+    classDef mob fill:#e8f4ff,stroke:#3b82f6,color:#0b1f33
+    classDef back fill:#eafbea,stroke:#22a06b,color:#08210f
+    classDef dash fill:#fff6e5,stroke:#d9822b,color:#3a2402
+    class MOBILE,PE,LG,MESH,SA1,SY,GC mob
+    class BACKEND,RE,AN,SA2,GR,GS,DB back
+    class DASH,FEED dash

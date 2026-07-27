@@ -1,0 +1,15 @@
+%% PrahariPay — Loan application FSM (Mermaid state diagram)
+%% Render: mmdc -i 06_loan_fsm.mmd -o 06_loan_fsm.svg
+stateDiagram-v2
+    [*] --> PENDING_BANK : apply-apnarashi<br/>(merchant + consent=true)
+    PENDING_BANK --> APPROVED : apnarashi-callback<br/>(valid x-partner-token)
+    PENDING_BANK --> REJECTED : apnarashi-callback
+    PENDING_BANK --> CANCELLED : apnarashi-callback
+    APPROVED --> [*]
+    REJECTED --> [*]
+    CANCELLED --> [*]
+
+    note left of PENDING_BANK
+        confidence 300-900 → normalised 0-100
+        → band {HIGH, MEDIUM, LOW, INSUFFICIENT_DATA}
+    end note

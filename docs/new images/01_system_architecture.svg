@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 940" font-family="'Segoe UI',Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="arr" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .tier   { rx:16; ry:16; stroke-width:2; }
+      .ttl    { font-size:20px; font-weight:700; }
+      .tsub   { font-size:12.5px; font-style:italic; }
+      .box    { rx:9; ry:9; stroke-width:1.4; }
+      .bt     { font-size:13.5px; font-weight:600; fill:#0f172a; }
+      .bs     { font-size:11px; fill:#475569; }
+      .lk     { font-size:11.5px; fill:#334155; }
+      .lkb    { font-size:11.5px; font-weight:600; fill:#1e293b; }
+    </style>
+  </defs>
+
+  <rect width="1160" height="940" fill="#ffffff"/>
+  <text x="580" y="40" text-anchor="middle" font-size="24" font-weight="800" fill="#0f172a">PrahariPay — Overall System Architecture</text>
+  <text x="580" y="64" text-anchor="middle" font-size="13" fill="#64748b">Offline-first mobile client · analytical FastAPI backend · realtime dashboard  (§3.1)</text>
+
+  <!-- ================= MOBILE TIER ================= -->
+  <rect class="tier" x="40" y="90" width="1080" height="230" fill="#eff6ff" stroke="#2563eb"/>
+  <text class="ttl" x="64" y="122" fill="#1d4ed8">MOBILE CLIENT</text>
+  <text class="tsub" x="64" y="140" fill="#3b82f6">React Native / Expo · works fully offline</text>
+
+  <rect class="box" x="64"  y="152" width="200" height="80" fill="#dbeafe" stroke="#3b82f6"/>
+  <text class="bt" x="80" y="176">Offline Pay Engine</text>
+  <text class="bs" x="80" y="196">crypto.js · sign + debit</text>
+  <text class="bs" x="80" y="212">optimistic, no network</text>
+
+  <rect class="box" x="290" y="152" width="200" height="80" fill="#dbeafe" stroke="#3b82f6"/>
+  <text class="bt" x="306" y="176">Local Ledger</text>
+  <text class="bs" x="306" y="196">ledgerService · AsyncStorage</text>
+  <text class="bs" x="306" y="212">append-only, per-user</text>
+
+  <rect class="box" x="516" y="152" width="220" height="80" fill="#dbeafe" stroke="#3b82f6"/>
+  <text class="bt" x="532" y="176">BLE P2P Mesh</text>
+  <text class="bs" x="532" y="196">p2pService · central+peripheral</text>
+  <text class="bs" x="532" y="212">relay_ttl = 3 · 512 B chunks</text>
+
+  <rect class="box" x="762" y="152" width="200" height="80" fill="#dbeafe" stroke="#3b82f6"/>
+  <text class="bt" x="778" y="176">Guardian / Recovery</text>
+  <text class="bs" x="778" y="196">social-recovery client</text>
+  <text class="bs" x="778" y="212">key rotation UI</text>
+
+  <rect class="box" x="64"  y="244" width="426" height="60" fill="#eef2ff" stroke="#818cf8"/>
+  <text class="bt" x="80" y="268">On-device Spend Analyzer</text>
+  <text class="bs" x="80" y="286">categorise · budget alerts (offline)</text>
+
+  <rect class="box" x="516" y="244" width="220" height="60" fill="#eef2ff" stroke="#818cf8"/>
+  <text class="bt" x="532" y="268">Smart Sync</text>
+  <text class="bs" x="532" y="286">syncService · JWT · owned-tx only</text>
+
+  <rect class="box" x="762" y="244" width="200" height="60" fill="#eef2ff" stroke="#818cf8"/>
+  <text class="bt" x="778" y="268">Insights Screen</text>
+  <text class="bs" x="778" y="286">charts &amp; summaries</text>
+
+  <!-- link mobile -> backend -->
+  <line x1="580" y1="320" x2="580" y2="372" stroke="#334155" stroke-width="2.2" marker-end="url(#arr)"/>
+  <rect x="612" y="330" width="330" height="34" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text class="lkb" x="626" y="352">POST /api/v1/sync — HTTPS · JWT(HS256) · sender==caller</text>
+
+  <!-- ================= BACKEND TIER ================= -->
+  <rect class="tier" x="40" y="378" width="1080" height="330" fill="#f5f3ff" stroke="#7c3aed"/>
+  <text class="ttl" x="64" y="410" fill="#6d28d9">BACKEND</text>
+  <text class="tsub" x="64" y="428" fill="#8b5cf6">FastAPI / Uvicorn ASGI · SQLAlchemy · SQLite (dev) / PostgreSQL (prod)</text>
+
+  <!-- recon engine highlighted -->
+  <rect class="box" x="64" y="440" width="700" height="112" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="80" y="464" font-size="14.5" font-weight="700" fill="#5b21b6">AI RECONCILIATION ENGINE — reconciliation.py</text>
+  <text class="bs" x="80" y="486">f1 dup-token +.50   f2 high-amt +.20   f3 burst +.25   f4 velocity +.20</text>
+  <text class="bs" x="80" y="504">f5 no-propagation +.10   f6 circular +.20   f7 bad-ECDSA-sig +.30</text>
+  <rect x="80" y="516" width="668" height="26" rx="6" fill="#ffffff" stroke="#a78bfa"/>
+  <text x="94" y="534" font-size="12.5" font-weight="600" fill="#4c1d95">r = min(Σ wᵢ·fᵢ , 1.0)  →  classify(r) 4-band  →  Δtrust loop  →  persist</text>
+
+  <rect class="box" x="788" y="440" width="308" height="112" fill="#faf5ff" stroke="#a855f7"/>
+  <text class="bt" x="804" y="464">Realtime Event Bus</text>
+  <text class="bs" x="804" y="486">event_bus.publish() per user</text>
+  <text class="bs" x="804" y="504">asyncio.Queue(64) · back-pressure</text>
+  <text class="bs" x="804" y="522">SSE · 15 s heartbeat</text>
+
+  <rect class="box" x="64"  y="566" width="242" height="120" fill="#faf5ff" stroke="#a855f7"/>
+  <text class="bt" x="80" y="590">Graph Anomaly Engine</text>
+  <text class="bs" x="80" y="610">core/ai.py · window 24 h</text>
+  <text class="bs" x="80" y="628">collusion (reciprocal pairs)</text>
+  <text class="bs" x="80" y="646">circular DFS (depth ≤ 4)</text>
+  <text class="bs" x="80" y="664">burst abuse (≥10 / ≥20)</text>
+
+  <rect class="box" x="322" y="566" width="242" height="120" fill="#faf5ff" stroke="#a855f7"/>
+  <text class="bt" x="338" y="590">Spend Analyzer</text>
+  <text class="bs" x="338" y="610">spend_analyzer.py</text>
+  <text class="bs" x="338" y="628">7 categories · budgets</text>
+  <text class="bs" x="338" y="646">8 AI insight classes</text>
+  <text class="bs" x="338" y="664">confidence 300–900 → Loans</text>
+
+  <rect class="box" x="580" y="566" width="242" height="120" fill="#faf5ff" stroke="#a855f7"/>
+  <text class="bt" x="596" y="590">Guardian Manager</text>
+  <text class="bs" x="596" y="610">3-of-5 quorum</text>
+  <text class="bs" x="596" y="628">48 h request expiry</text>
+  <text class="bs" x="596" y="646">per-guardian dedup</text>
+  <text class="bs" x="596" y="664">atomic key rotation</text>
+
+  <rect class="box" x="838" y="566" width="258" height="120" fill="#faf5ff" stroke="#a855f7"/>
+  <text class="bt" x="854" y="590">Gossip Store &amp; Reconstruction</text>
+  <text class="bs" x="854" y="610">gossip_messages table</text>
+  <text class="bs" x="854" y="628">MAX_GOSSIP_HOPS = 5</text>
+  <text class="bs" x="854" y="646">rebuild lost tx from peers</text>
+  <text class="bs" x="854" y="664">used_tokens UNIQUE backstop</text>
+
+  <!-- link backend -> dashboard -->
+  <line x1="942" y1="552" x2="942" y2="748" stroke="#334155" stroke-width="0" />
+  <line x1="580" y1="708" x2="580" y2="760" stroke="#334155" stroke-width="2.2" marker-end="url(#arr)"/>
+  <rect x="612" y="716" width="336" height="34" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text class="lkb" x="626" y="738">Server-Sent Events → live dashboard (sub-second)</text>
+
+  <!-- ================= DASHBOARD TIER ================= -->
+  <rect class="tier" x="40" y="766" width="1080" height="140" fill="#f0fdfa" stroke="#0d9488"/>
+  <text class="ttl" x="64" y="798" fill="#0f766e">DASHBOARD</text>
+  <text class="tsub" x="64" y="816" fill="#14b8a6">Next.js 16 / React 19 / Tailwind 4 / Recharts · useTransactionStream(SSE)</text>
+
+  <rect class="box" x="64"  y="828" width="180" height="60" fill="#ccfbf1" stroke="#14b8a6"/>
+  <text class="bt" x="80" y="852">RiskBadge</text>
+  <text class="bs" x="80" y="872">live verdict / band</text>
+
+  <rect class="box" x="260" y="828" width="200" height="60" fill="#ccfbf1" stroke="#14b8a6"/>
+  <text class="bt" x="276" y="852">AI Insights Feed</text>
+  <text class="bs" x="276" y="872">8 insight classes</text>
+
+  <rect class="box" x="476" y="828" width="220" height="60" fill="#ccfbf1" stroke="#14b8a6"/>
+  <text class="bt" x="492" y="852">Confidence Score Card</text>
+  <text class="bs" x="492" y="872">300–900 · loan drawer</text>
+
+  <rect class="box" x="712" y="828" width="180" height="60" fill="#ccfbf1" stroke="#14b8a6"/>
+  <text class="bt" x="728" y="852">Network / Mesh</text>
+  <text class="bs" x="728" y="872">peers · gossip stats</text>
+
+  <rect class="box" x="908" y="828" width="188" height="60" fill="#ccfbf1" stroke="#14b8a6"/>
+  <text class="bt" x="924" y="852">Transaction Feed</text>
+  <text class="bs" x="924" y="872">spend-analyzer views</text>
+</svg>

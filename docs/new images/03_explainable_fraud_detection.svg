@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" font-family="'Segoe UI',Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="af" markerWidth="11" markerHeight="11" refX="8.5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+    <style>
+      .f   { rx:8; ry:8; stroke-width:1.4; }
+      .ft  { font-size:12.5px; font-weight:600; fill:#0f172a; }
+      .fw  { font-size:12.5px; font-weight:800; }
+      .fp  { font-size:10.5px; fill:#64748b; }
+      .h   { font-size:13px; font-weight:700; }
+    </style>
+  </defs>
+  <rect width="1200" height="820" fill="#ffffff"/>
+  <text x="600" y="40" text-anchor="middle" font-size="24" font-weight="800" fill="#0f172a">Explainable Fraud-Detection Architecture</text>
+  <text x="600" y="64" text-anchor="middle" font-size="13" fill="#64748b">Deterministic weighted-rule scorer — every verdict is reproducible, auditable and unit-tested  (§5.1)</text>
+
+  <!-- Stage headers -->
+  <text x="180" y="104" text-anchor="middle" class="h" fill="#334155">① INPUT</text>
+  <text x="470" y="104" text-anchor="middle" class="h" fill="#334155">② SEVEN EXPLAINABLE RISK FACTORS  fᵢ(t) ∈ {0,1}</text>
+  <text x="880" y="104" text-anchor="middle" class="h" fill="#334155">③ COMPOSITE &amp; CLASSIFY</text>
+  <text x="1080" y="104" text-anchor="middle" class="h" fill="#334155">④ ACTIONS</text>
+
+  <!-- input tx -->
+  <rect class="f" x="70" y="360" width="210" height="120" fill="#e2e8f0" stroke="#64748b"/>
+  <text class="ft" x="86" y="386">Candidate tx  t</text>
+  <text class="fp" x="86" y="408">id, token_id, amount</text>
+  <text class="fp" x="86" y="426">timestamp, signature</text>
+  <text class="fp" x="86" y="444">sender u, receiver</text>
+  <text class="fp" x="86" y="462">propagated_to_peers</text>
+
+  <!-- 7 factor boxes -->
+  <!-- helper columns: x=330 width=280 -->
+  <g>
+    <rect class="f" x="330" y="120" width="300" height="52" fill="#fee2e2" stroke="#ef4444"/>
+    <text class="fw" x="344" y="140" fill="#b91c1c">+0.50  DUPLICATE_TOKEN</text>
+    <text class="fp" x="344" y="160">token_id ∈ used_tokens — double-spend</text>
+
+    <rect class="f" x="330" y="180" width="300" height="52" fill="#ffedd5" stroke="#f97316"/>
+    <text class="fw" x="344" y="200" fill="#c2410c">+0.30  INVALID_SIGNATURE</text>
+    <text class="fp" x="344" y="220">ECDSA verify fails vs stored public_key</text>
+
+    <rect class="f" x="330" y="240" width="300" height="52" fill="#fef3c7" stroke="#f59e0b"/>
+    <text class="fw" x="344" y="260" fill="#b45309">+0.25  BURST_DETECTED</text>
+    <text class="fp" x="344" y="280">≥ 5 tx from u in 300 s window</text>
+
+    <rect class="f" x="330" y="300" width="300" height="52" fill="#fef9c3" stroke="#eab308"/>
+    <text class="fw" x="344" y="320" fill="#a16207">+0.20  HIGH_AMOUNT</text>
+    <text class="fp" x="344" y="340">amount &gt; ₹5 000</text>
+
+    <rect class="f" x="330" y="360" width="300" height="52" fill="#fef9c3" stroke="#eab308"/>
+    <text class="fw" x="344" y="380" fill="#a16207">+0.20  VELOCITY_EXCEEDED</text>
+    <text class="fp" x="344" y="400">Σ amount &gt; ₹50 000 in 3 600 s</text>
+
+    <rect class="f" x="330" y="420" width="300" height="52" fill="#fef9c3" stroke="#eab308"/>
+    <text class="fw" x="344" y="440" fill="#a16207">+0.20  CIRCULAR_TRANSACTION</text>
+    <text class="fp" x="344" y="460">reverse edge receiver→sender in window</text>
+
+    <rect class="f" x="330" y="480" width="300" height="52" fill="#ecfccb" stroke="#84cc16"/>
+    <text class="fw" x="344" y="500" fill="#4d7c0f">+0.10  NO_PEER_PROPAGATION</text>
+    <text class="fp" x="344" y="520">propagated_to_peers = 0</text>
+  </g>
+
+  <!-- input arrows to factors -->
+  <g stroke="#475569" stroke-width="1.6" fill="none" marker-end="url(#af)">
+    <path d="M280,400 C305,400 305,146 326,146"/>
+    <path d="M280,405 C305,405 305,206 326,206"/>
+    <path d="M280,410 C305,410 305,266 326,266"/>
+    <path d="M280,415 C305,415 305,326 326,326"/>
+    <path d="M280,420 L326,420"/>
+    <path d="M280,425 C305,425 305,446 326,446"/>
+    <path d="M280,430 C305,430 305,506 326,506"/>
+  </g>
+
+  <!-- summation node -->
+  <rect class="f" x="700" y="300" width="220" height="120" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="810" y="330" text-anchor="middle" font-size="14" font-weight="800" fill="#5b21b6">Σ weighted sum</text>
+  <text x="810" y="362" text-anchor="middle" font-size="16" font-weight="700" fill="#4c1d95">r = min(Σ wᵢ·fᵢ , 1.0)</text>
+  <text x="810" y="388" text-anchor="middle" class="fp">capped composite risk</text>
+  <text x="810" y="406" text-anchor="middle" class="fp">r ∈ [0, 1]</text>
+
+  <!-- factor arrows to sum -->
+  <g stroke="#94a3b8" stroke-width="1.4" fill="none" marker-end="url(#af)">
+    <path d="M630,146 C670,146 670,320 696,330"/>
+    <path d="M630,206 C670,206 670,335 696,345"/>
+    <path d="M630,266 C675,266 675,350 696,355"/>
+    <path d="M630,326 L696,360"/>
+    <path d="M630,386 C670,386 675,368 696,368"/>
+    <path d="M630,446 C670,446 670,378 696,378"/>
+    <path d="M630,506 C670,506 670,392 696,388"/>
+  </g>
+
+  <!-- classify ladder -->
+  <rect class="f" x="700" y="450" width="220" height="230" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="810" y="474" text-anchor="middle" font-size="13" font-weight="700" fill="#334155">classify(r) — 4 bands</text>
+  <rect x="716" y="486" width="188" height="42" rx="6" fill="#dcfce7" stroke="#22c55e"/>
+  <text x="726" y="503" class="ft" fill="#15803d">Valid</text><text x="726" y="520" class="fp">r &lt; 0.30</text>
+  <rect x="716" y="532" width="188" height="42" rx="6" fill="#fef9c3" stroke="#eab308"/>
+  <text x="726" y="549" class="ft" fill="#a16207">Likely Honest Conflict</text><text x="726" y="566" class="fp">0.30 ≤ r &lt; 0.60</text>
+  <rect x="716" y="578" width="188" height="42" rx="6" fill="#ffedd5" stroke="#f97316"/>
+  <text x="726" y="595" class="ft" fill="#c2410c">Suspicious</text><text x="726" y="612" class="fp">0.60 ≤ r &lt; 0.80</text>
+  <rect x="716" y="624" width="188" height="42" rx="6" fill="#fee2e2" stroke="#ef4444"/>
+  <text x="726" y="641" class="ft" fill="#b91c1c">Likely Fraud</text><text x="726" y="658" class="fp">r ≥ 0.80</text>
+
+  <line x1="810" y1="420" x2="810" y2="446" stroke="#475569" stroke-width="1.8" marker-end="url(#af)"/>
+
+  <!-- actions column -->
+  <rect class="f" x="980" y="180" width="200" height="110" fill="#e0f2fe" stroke="#0ea5e9"/>
+  <text class="ft" x="994" y="204">Persist verdict</text>
+  <text class="fp" x="994" y="224">TransactionRecord:</text>
+  <text class="fp" x="994" y="242">risk_score, classification,</text>
+  <text class="fp" x="994" y="260">risk_flags (JSON)</text>
+  <text class="fp" x="994" y="278">→ fully auditable</text>
+
+  <rect class="f" x="980" y="308" width="200" height="126" fill="#fae8ff" stroke="#c026d3"/>
+  <text class="ft" x="994" y="332">Trust feedback loop</text>
+  <text class="fp" x="994" y="354">Fraud     trust −0.20</text>
+  <text class="fp" x="994" y="372">Suspicious trust −0.05</text>
+  <text class="fp" x="994" y="390">Valid      trust +0.01</text>
+  <text class="fp" x="994" y="410">clamp [0,1] · asymmetric</text>
+  <text class="fp" x="994" y="426">(fraud 6× valid)</text>
+
+  <rect class="f" x="980" y="452" width="200" height="100" fill="#f0fdfa" stroke="#0d9488"/>
+  <text class="ft" x="994" y="476">DB backstop</text>
+  <text class="fp" x="994" y="496">UNIQUE(used_tokens)</text>
+  <text class="fp" x="994" y="514">hard-rejects 2nd spend</text>
+  <text class="fp" x="994" y="532">idempotent re-sync</text>
+
+  <rect class="f" x="980" y="570" width="200" height="86" fill="#f0fdfa" stroke="#14b8a6"/>
+  <text class="ft" x="994" y="594">Realtime push</text>
+  <text class="fp" x="994" y="614">SSE → RiskBadge</text>
+  <text class="fp" x="994" y="632">dashboard live update</text>
+
+  <g stroke="#475569" stroke-width="1.6" fill="none" marker-end="url(#af)">
+    <path d="M920,340 C950,320 950,240 976,235"/>
+    <path d="M920,560 C950,500 950,380 976,371"/>
+    <path d="M920,600 C950,560 950,505 976,502"/>
+    <path d="M920,640 C950,630 950,616 976,613"/>
+  </g>
+
+  <!-- idempotency note -->
+  <rect x="70" y="560" width="210" height="118" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text class="ft" x="86" y="584">Short-circuit first</text>
+  <text class="fp" x="86" y="606">if transaction_id already</text>
+  <text class="fp" x="86" y="624">reconciled → return stored</text>
+  <text class="fp" x="86" y="642">verdict, no side effects</text>
+  <text class="fp" x="86" y="662">(idempotent re-sync)</text>
+
+  <!-- footer note -->
+  <text x="600" y="712" text-anchor="middle" font-size="12" fill="#64748b">Signature nuance: factor 7 fires only when a public_key is stored AND verify fails; a simulated_sig_* yields an informational flag with no penalty (MVP trust-then-verify).</text>
+  <text x="600" y="734" text-anchor="middle" font-size="12" fill="#64748b">Because each lone weak factor scores below the 0.30 flag threshold by design, the fraud class is inherently multi-factor — no single rule alone condemns a transaction.</text>
+</svg>

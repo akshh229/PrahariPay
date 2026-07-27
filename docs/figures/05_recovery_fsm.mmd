@@ -1,0 +1,15 @@
+%% PrahariPay — Guardian recovery finite-state machine (Mermaid state diagram)
+%% Render: mmdc -i 05_recovery_fsm.mmd -o 05_recovery_fsm.svg
+stateDiagram-v2
+    [*] --> PENDING : initiate-recovery<br/>(≥1 guardian; else 400)
+    PENDING --> PENDING : approve (guardian k, deduped)<br/>approvals < required
+    PENDING --> APPROVED : approvals ≥ required<br/>⇒ atomic public_key rotation
+    PENDING --> EXPIRED : expires_at < now (48h)
+    PENDING --> EXPIRED : re-initiate<br/>(prior request expired)
+    APPROVED --> [*]
+    EXPIRED --> [*]
+
+    note right of APPROVED
+        REJECTED is reserved in the
+        schema but not emitted in 0.2.0
+    end note

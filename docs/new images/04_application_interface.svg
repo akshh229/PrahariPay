@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" font-family="'Segoe UI',Helvetica,Arial,sans-serif">
+  <defs>
+    <style>
+      .phone { fill:#0f172a; }
+      .scr   { fill:#f8fafc; }
+      .cap   { font-size:13px; font-weight:700; fill:#334155; }
+      .h     { font-size:11px; font-weight:700; fill:#0f172a; }
+      .m     { font-size:9.5px; fill:#64748b; }
+      .pill  { rx:6; ry:6; }
+    </style>
+  </defs>
+  <rect width="1200" height="820" fill="#ffffff"/>
+  <text x="600" y="40" text-anchor="middle" font-size="24" font-weight="800" fill="#0f172a">Application Interface</text>
+  <text x="600" y="64" text-anchor="middle" font-size="13" fill="#64748b">Mobile client (offline-first) and realtime web dashboard  (§4.4–4.5)</text>
+
+  <!-- ================= PHONE 1 : Offline Pay ================= -->
+  <g transform="translate(40,100)">
+    <rect class="phone" x="0" y="0" width="230" height="470" rx="30"/>
+    <rect class="scr" x="12" y="40" width="206" height="400" rx="6"/>
+    <rect x="90" y="18" width="50" height="8" rx="4" fill="#334155"/>
+    <!-- status -->
+    <rect x="12" y="40" width="206" height="46" fill="#2563eb"/>
+    <text x="26" y="60" font-size="12" font-weight="700" fill="#fff">PrahariPay</text>
+    <rect x="150" y="52" width="58" height="20" rx="10" fill="#f59e0b"/>
+    <text x="158" y="66" font-size="9" font-weight="700" fill="#fff">⚡ OFFLINE</text>
+    <!-- balance -->
+    <text x="26" y="112" class="m">Available balance</text>
+    <text x="26" y="140" font-size="26" font-weight="800" fill="#0f172a">₹1,00,000</text>
+    <text x="26" y="160" class="m">offline credit limit  ₹2,000</text>
+    <!-- amount keypad hint -->
+    <rect x="26" y="178" width="178" height="52" rx="8" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="38" y="198" class="m">Pay to  vendor@ppay</text>
+    <text x="38" y="220" font-size="18" font-weight="800" fill="#1d4ed8">₹ 450.00</text>
+    <!-- pay button -->
+    <rect x="26" y="246" width="178" height="42" rx="10" fill="#2563eb"/>
+    <text x="115" y="272" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">Pay over BLE</text>
+    <!-- signed line -->
+    <text x="26" y="312" class="m">✓ signed &amp; appended to ledger</text>
+    <text x="26" y="330" class="m">✓ broadcasting · relay_ttl = 3</text>
+    <!-- pending -->
+    <rect x="26" y="346" width="178" height="70" rx="8" fill="#fefce8" stroke="#eab308"/>
+    <text x="38" y="366" class="h">Pending P2P credit</text>
+    <text x="38" y="384" class="m">₹200 from alice@ppay</text>
+    <text x="38" y="402" class="m">clears on next sync</text>
+    <text x="115" y="464" text-anchor="middle" class="cap">Offline Pay</text>
+  </g>
+
+  <!-- ================= PHONE 2 : Insights / Spend ================= -->
+  <g transform="translate(300,100)">
+    <rect class="phone" x="0" y="0" width="230" height="470" rx="30"/>
+    <rect class="scr" x="12" y="40" width="206" height="400" rx="6"/>
+    <rect x="90" y="18" width="50" height="8" rx="4" fill="#334155"/>
+    <rect x="12" y="40" width="206" height="46" fill="#7c3aed"/>
+    <text x="26" y="68" font-size="12" font-weight="700" fill="#fff">Spend Analyzer</text>
+    <!-- donut -->
+    <circle cx="70" cy="150" r="42" fill="none" stroke="#e2e8f0" stroke-width="16"/>
+    <circle cx="70" cy="150" r="42" fill="none" stroke="#2563eb" stroke-width="16" stroke-dasharray="132 264" transform="rotate(-90 70 150)"/>
+    <circle cx="70" cy="150" r="42" fill="none" stroke="#f59e0b" stroke-width="16" stroke-dasharray="66 264" stroke-dashoffset="-132" transform="rotate(-90 70 150)"/>
+    <circle cx="70" cy="150" r="42" fill="none" stroke="#10b981" stroke-width="16" stroke-dasharray="40 264" stroke-dashoffset="-198" transform="rotate(-90 70 150)"/>
+    <text x="70" y="146" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">₹700</text>
+    <text x="70" y="160" text-anchor="middle" font-size="8" fill="#64748b">this week</text>
+    <!-- legend -->
+    <rect x="128" y="118" width="10" height="10" rx="2" fill="#2563eb"/><text x="144" y="127" class="m">FOOD 71.4%</text>
+    <rect x="128" y="138" width="10" height="10" rx="2" fill="#f59e0b"/><text x="144" y="147" class="m">TRANSPORT</text>
+    <rect x="128" y="158" width="10" height="10" rx="2" fill="#10b981"/><text x="144" y="167" class="m">OTHER</text>
+    <!-- insight cards -->
+    <rect x="26" y="210" width="178" height="42" rx="8" fill="#fef2f2" stroke="#ef4444"/>
+    <text x="38" y="228" class="h" fill="#b91c1c">⚠ Spending Spike</text>
+    <text x="38" y="244" class="m">FOOD up +120% vs last week</text>
+    <rect x="26" y="258" width="178" height="42" rx="8" fill="#fffbeb" stroke="#f59e0b"/>
+    <text x="38" y="276" class="h" fill="#b45309">Budget near-breach</text>
+    <text x="38" y="292" class="m">FOOD ₹700 / ₹800 (87%)</text>
+    <rect x="26" y="306" width="178" height="42" rx="8" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="38" y="324" class="h" fill="#1d4ed8">Recurring detected</text>
+    <text x="38" y="340" class="m">Netflix — subscription?</text>
+    <rect x="26" y="354" width="178" height="42" rx="8" fill="#ecfdf5" stroke="#10b981"/>
+    <text x="38" y="372" class="h" fill="#047857">Savings on track</text>
+    <text x="38" y="388" class="m">32% of income saved</text>
+    <text x="115" y="464" text-anchor="middle" class="cap">AI Insights</text>
+  </g>
+
+  <!-- ================= PHONE 3 : Guardians / Recovery ================= -->
+  <g transform="translate(560,100)">
+    <rect class="phone" x="0" y="0" width="230" height="470" rx="30"/>
+    <rect class="scr" x="12" y="40" width="206" height="400" rx="6"/>
+    <rect x="90" y="18" width="50" height="8" rx="4" fill="#334155"/>
+    <rect x="12" y="40" width="206" height="46" fill="#0d9488"/>
+    <text x="26" y="68" font-size="12" font-weight="700" fill="#fff">Guardians &amp; Recovery</text>
+    <text x="26" y="112" class="m">Recovery quorum</text>
+    <text x="26" y="138" font-size="22" font-weight="800" fill="#0f766e">3 of 5</text>
+    <text x="26" y="158" class="m">request expires in 48 h</text>
+    <!-- progress -->
+    <rect x="26" y="172" width="178" height="14" rx="7" fill="#e2e8f0"/>
+    <rect x="26" y="172" width="107" height="14" rx="7" fill="#0d9488"/>
+    <text x="26" y="204" class="m">2 / 3 approvals received</text>
+    <!-- guardian list -->
+    <g font-size="10">
+      <rect x="26" y="216" width="178" height="34" rx="7" fill="#ecfdf5" stroke="#10b981"/>
+      <text x="38" y="237" class="h" fill="#047857">✓ ravi@ppay — approved</text>
+      <rect x="26" y="256" width="178" height="34" rx="7" fill="#ecfdf5" stroke="#10b981"/>
+      <text x="38" y="277" class="h" fill="#047857">✓ meera@ppay — approved</text>
+      <rect x="26" y="296" width="178" height="34" rx="7" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="38" y="317" class="h" fill="#64748b">… sunita@ppay — pending</text>
+      <rect x="26" y="336" width="178" height="34" rx="7" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="38" y="357" class="h" fill="#64748b">… arjun@ppay — pending</text>
+    </g>
+    <text x="26" y="398" class="m">On quorum → atomic key rotation</text>
+    <text x="115" y="464" text-anchor="middle" class="cap">Social Recovery</text>
+  </g>
+
+  <!-- ================= DASHBOARD ================= -->
+  <g transform="translate(830,100)">
+    <rect x="0" y="0" width="330" height="470" rx="14" fill="#0f172a"/>
+    <rect x="10" y="10" width="310" height="450" rx="8" fill="#f8fafc"/>
+    <!-- top bar -->
+    <rect x="10" y="10" width="310" height="40" rx="8" fill="#111827"/>
+    <text x="26" y="35" font-size="12" font-weight="700" fill="#fff">PrahariPay Dashboard</text>
+    <circle cx="292" cy="30" r="5" fill="#22c55e"/>
+    <text x="256" y="34" font-size="9" fill="#a7f3d0">SSE live</text>
+    <!-- KPI tiles -->
+    <g>
+      <rect x="22" y="62" width="88" height="56" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+      <text x="34" y="80" class="m">Confidence</text><text x="34" y="102" font-size="18" font-weight="800" fill="#1d4ed8">812</text>
+      <rect x="121" y="62" width="88" height="56" rx="8" fill="#ecfdf5" stroke="#a7f3d0"/>
+      <text x="133" y="80" class="m">Trust</text><text x="133" y="102" font-size="18" font-weight="800" fill="#047857">0.98</text>
+      <rect x="220" y="62" width="88" height="56" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+      <text x="232" y="80" class="m">Flagged 24h</text><text x="232" y="102" font-size="18" font-weight="800" fill="#b91c1c">3</text>
+    </g>
+    <!-- live tx feed with risk badges -->
+    <text x="22" y="140" class="cap">Live transaction feed</text>
+    <g font-size="9.5">
+      <rect x="22" y="150" width="286" height="30" rx="6" fill="#fff" stroke="#e2e8f0"/>
+      <text x="32" y="169" fill="#0f172a">alice → vendor  ₹450</text>
+      <rect x="238" y="156" width="62" height="18" class="pill" fill="#dcfce7"/><text x="248" y="169" fill="#15803d" font-weight="700">Valid</text>
+      <rect x="22" y="184" width="286" height="30" rx="6" fill="#fff" stroke="#e2e8f0"/>
+      <text x="32" y="203" fill="#0f172a">bob → shop  ₹6,200</text>
+      <rect x="228" y="190" width="72" height="18" class="pill" fill="#ffedd5"/><text x="238" y="203" fill="#c2410c" font-weight="700">Suspicious</text>
+      <rect x="22" y="218" width="286" height="30" rx="6" fill="#fff" stroke="#e2e8f0"/>
+      <text x="32" y="237" fill="#0f172a">carol → carol  ₹9,999</text>
+      <rect x="222" y="224" width="78" height="18" class="pill" fill="#fee2e2"/><text x="232" y="237" fill="#b91c1c" font-weight="700">Likely Fraud</text>
+    </g>
+    <!-- risk over time mini chart -->
+    <text x="22" y="272" class="cap">Risk score stream</text>
+    <rect x="22" y="280" width="286" height="70" rx="6" fill="#fff" stroke="#e2e8f0"/>
+    <polyline points="30,340 60,332 90,336 120,300 150,320 180,290 210,312 240,262 270,300 300,318" fill="none" stroke="#7c3aed" stroke-width="2"/>
+    <line x1="22" y1="312" x2="308" y2="312" stroke="#fca5a5" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="264" y="308" font-size="7.5" fill="#ef4444">0.60 thr</text>
+    <!-- loan drawer -->
+    <rect x="22" y="360" width="286" height="86" rx="8" fill="#f5f3ff" stroke="#c4b5fd"/>
+    <text x="34" y="380" class="cap" fill="#5b21b6">ApnaRashi Loan Drawer</text>
+    <text x="34" y="400" class="m">Band: EXCELLENT (HIGH) · limit 2.5× income</text>
+    <text x="34" y="418" class="m">Status: PENDING_BANK → APPROVED</text>
+    <rect x="34" y="424" width="120" height="18" rx="9" fill="#7c3aed"/>
+    <text x="94" y="437" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Apply for credit</text>
+    <text x="165" y="522" text-anchor="middle" class="cap" fill="#334155"></text>
+  </g>
+  <text x="995" y="590" text-anchor="middle" class="cap">Realtime Web Dashboard (Next.js + Recharts)</text>
+</svg>

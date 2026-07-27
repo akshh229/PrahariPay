@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 860" font-family="'Segoe UI',Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="a2" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ab" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="ag" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0d9488"/></marker>
+    <style>
+      .dev  { rx:12; ry:12; stroke-width:2; }
+      .dt   { font-size:15px; font-weight:700; }
+      .lbl  { font-size:11.5px; fill:#334155; }
+      .lblb { font-size:12px; font-weight:600; fill:#1e3a8a; }
+      .step { font-size:12px; fill:#334155; }
+      .ttl  { font-size:12.5px; font-weight:700; }
+    </style>
+  </defs>
+  <rect width="1180" height="860" fill="#ffffff"/>
+  <text x="590" y="40" text-anchor="middle" font-size="24" font-weight="800" fill="#0f172a">Offline Transaction &amp; BLE Gossip Propagation</text>
+  <text x="590" y="64" text-anchor="middle" font-size="13" fill="#64748b">Sign → append → hop-bounded relay (relay_ttl = 3) → deferred server reconciliation  (§3.3, §8)</text>
+
+  <!-- ============ TOP: offline BLE mesh ============ -->
+  <rect x="30" y="90" width="1120" height="360" rx="16" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="54" y="120" class="ttl" fill="#1d4ed8">PHASE 1 — OFFLINE  (no connectivity, BLE only)</text>
+
+  <!-- Payer A -->
+  <rect class="dev" x="60" y="150" width="220" height="180" fill="#dbeafe" stroke="#2563eb"/>
+  <text class="dt" x="72" y="176" fill="#1e3a8a">📱 PAYER A  (offline)</text>
+  <text class="step" x="72" y="200">1 build tx{id, token_id, amt, ts}</text>
+  <text class="step" x="72" y="220">2 sig = sign(tx, privKey)</text>
+  <text class="step" x="72" y="240">3 append → local ledger</text>
+  <text class="step" x="72" y="260">   optimistic debit balance</text>
+  <text class="step" x="72" y="284">4 advertise PPAY_&lt;uid&gt;</text>
+  <text class="step" x="72" y="304">5 broadcast(tx), ttl = 3</text>
+
+  <!-- Payee B -->
+  <rect class="dev" x="470" y="150" width="240" height="180" fill="#dbeafe" stroke="#2563eb"/>
+  <text class="dt" x="482" y="176" fill="#1e3a8a">📱 PAYEE B  (offline)</text>
+  <text class="step" x="482" y="200">6 scan → connect → read TX char</text>
+  <text class="step" x="482" y="220">   5-stage pipeline:</text>
+  <text class="step" x="482" y="238">   • type / version check</text>
+  <text class="step" x="482" y="256">   • relevance filter</text>
+  <text class="step" x="482" y="274">   • dedup by transaction_id</text>
+  <text class="step" x="482" y="292">8 credit pending-P2P balance</text>
+  <text class="step" x="482" y="310">9 append ledger (synced=false)</text>
+
+  <!-- relay chain C, D -->
+  <rect class="dev" x="760" y="150" width="170" height="120" fill="#e0f2fe" stroke="#38bdf8"/>
+  <text class="dt" x="772" y="176" fill="#0369a1">📱 RELAY C</text>
+  <text class="step" x="772" y="200">not addressed to me</text>
+  <text class="step" x="772" y="220">&amp; ttl &gt; 0 ⇒</text>
+  <text class="step" x="772" y="240">10 ttl-- ; re-broadcast</text>
+
+  <rect class="dev" x="960" y="150" width="160" height="120" fill="#e0f2fe" stroke="#38bdf8"/>
+  <text class="dt" x="972" y="176" fill="#0369a1">📱 RELAY D</text>
+  <text class="step" x="972" y="200">ttl reaches 0</text>
+  <text class="step" x="972" y="220">⇒ stop relaying</text>
+  <text class="step" x="972" y="240">holds a copy</text>
+
+  <!-- BLE arrows with TTL labels -->
+  <line x1="280" y1="230" x2="466" y2="230" stroke="#2563eb" stroke-width="2.4" marker-end="url(#ab)"/>
+  <text class="lblb" x="330" y="222">BLE advert · ttl=3</text>
+  <line x1="710" y1="210" x2="756" y2="210" stroke="#2563eb" stroke-width="2.4" marker-end="url(#ab)"/>
+  <text class="lblb" x="700" y="200">ttl=2</text>
+  <line x1="930" y1="210" x2="956" y2="210" stroke="#2563eb" stroke-width="2.4" marker-end="url(#ab)"/>
+  <text class="lblb" x="905" y="200">ttl=1</text>
+
+  <!-- device-lost note -->
+  <rect x="60" y="352" width="1060" height="76" rx="10" fill="#fef2f2" stroke="#ef4444" stroke-dasharray="5 4"/>
+  <text x="80" y="378" font-size="13" font-weight="700" fill="#b91c1c">Survivability:  each of B, C, D holds a copy in its local ledger.</text>
+  <text x="80" y="400" class="step">Even if payer A's device is destroyed before it ever syncs, the first peer to reach connectivity forwards its copy →</text>
+  <text x="80" y="418" class="step">the server can reconstruct tx from the earliest gossip payload. A tx seen by k peers survives loss of any k−1 of them.</text>
+
+  <!-- connector down -->
+  <line x1="590" y1="450" x2="590" y2="500" stroke="#334155" stroke-width="2.2" marker-end="url(#a2)"/>
+  <text x="606" y="480" class="lblb" fill="#334155">… connectivity returns for any holder …</text>
+
+  <!-- ============ BOTTOM: server reconciliation ============ -->
+  <rect x="30" y="506" width="1120" height="330" rx="16" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="54" y="536" class="ttl" fill="#6d28d9">PHASE 2 — ONLINE  (deferred reconciliation at the server)</text>
+
+  <rect class="dev" x="60" y="560" width="300" height="170" fill="#ede9fe" stroke="#7c3aed"/>
+  <text class="dt" x="72" y="586" fill="#5b21b6">☁ SERVER — /sync + /gossip</text>
+  <text class="step" x="72" y="610">11 POST /sync [tx] with JWT</text>
+  <text class="step" x="72" y="630">12 auth: sender_id == caller? else 403</text>
+  <text class="step" x="72" y="650">13 reconcile_transaction(tx)</text>
+  <text class="step" x="72" y="670">14 persist tx · INSERT used_token</text>
+  <text class="step" x="72" y="688">    UNIQUE guards double-spend</text>
+  <text class="step" x="72" y="708">15–17 categorise · Δtrust · publish</text>
+
+  <rect class="dev" x="400" y="560" width="360" height="170" fill="#faf5ff" stroke="#a855f7"/>
+  <text class="dt" x="412" y="586" fill="#6d28d9">AI risk score (7 factors)</text>
+  <text class="step" x="412" y="610">+.50 token ∈ used_tokens</text>
+  <text class="step" x="412" y="630">+.20 amount &gt; ₹5000   +.25 burst ≥5/300s</text>
+  <text class="step" x="412" y="650">+.20 velocity &gt;₹50k/1h   +.10 no propagation</text>
+  <text class="step" x="412" y="670">+.20 circular   +.30 bad ECDSA sig</text>
+  <rect x="412" y="684" width="330" height="30" rx="6" fill="#ffffff" stroke="#a78bfa"/>
+  <text x="426" y="704" font-size="12.5" font-weight="600" fill="#4c1d95">r = min(Σ,1.0) → classify → {r, class, flags}</text>
+
+  <rect class="dev" x="800" y="560" width="320" height="170" fill="#f0fdfa" stroke="#0d9488"/>
+  <text class="dt" x="812" y="586" fill="#0f766e">📊 DASHBOARD (live)</text>
+  <text class="step" x="812" y="612">20 SSE push → RiskBadge updates</text>
+  <text class="step" x="812" y="632">    AI Insights Feed refreshes</text>
+  <text class="step" x="812" y="656">Gossip reconstruction path:</text>
+  <text class="step" x="812" y="676">reconstruct(tx_X) → earliest payload</text>
+  <text class="step" x="812" y="696">+ {gossip_copies, sources[], first_seen}</text>
+
+  <!-- return arrow -->
+  <line x1="360" y1="756" x2="360" y2="790" stroke="#0d9488" stroke-width="0"/>
+  <line x1="205" y1="730" x2="205" y2="770" stroke="#0d9488" stroke-width="2.2" marker-end="url(#ag)"/>
+  <text x="222" y="756" class="step" fill="#0f766e">18 client marks tx.synced = true  ◀  19 return verdict</text>
+
+  <!-- backend flow arrows -->
+  <line x1="360" y1="645" x2="398" y2="645" stroke="#334155" stroke-width="2" marker-end="url(#a2)"/>
+  <line x1="760" y1="645" x2="798" y2="645" stroke="#334155" stroke-width="2" marker-end="url(#a2)"/>
+</svg>
