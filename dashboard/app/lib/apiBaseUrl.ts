@@ -1,4 +1,4 @@
-const PROD_API_URL = "https://praharipay.onrender.com/api/v1";
+const PROD_API_URL = "https://praharipay-production.up.railway.app/api/v1";
 
 const normalizeApiUrl = (value?: string): string | null => {
   if (!value) return null;

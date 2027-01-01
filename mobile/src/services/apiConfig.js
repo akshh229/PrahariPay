@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 
 const MANUAL_API_URL = process.env.EXPO_PUBLIC_API_URL;
 const USE_LAN_DEV = String(process.env.EXPO_PUBLIC_USE_LAN || '').toLowerCase() === 'true';
-const PROD_API_URL = 'https://praharipay.onrender.com/api/v1';
+const PROD_API_URL = 'https://praharipay-production.up.railway.app/api/v1';
 const DEFAULT_DEV_API_URL = 'http://172.25.105.101:8000/api/v1';
 
 const isPrivateIpv4 = (value) => {
