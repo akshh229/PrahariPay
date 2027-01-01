@@ -1,113 +1,92 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const LEDGER_KEY = 'praharipay_ledger';
-const BALANCE_KEY = 'praharipay_balance';
 const OFFLINE_KEY = 'praharipay_offline';
+let writes = Promise.resolve();
 
-const DEFAULT_BALANCE = 100000;
+const accountKey = (kind, accountId) => `${kind}:${accountId}`;
+const currentAccount = () => AsyncStorage.getItem('user_id');
+const ownsPayment = (tx, accountId) => tx.sender_id === accountId || tx.receiver_id === accountId;
 
-const scopedKey = async (baseKey) => {
-    const userId = await AsyncStorage.getItem('user_id');
-    return userId ? `${baseKey}:${userId}` : baseKey;
-};
+async function readWallet(accountId) {
+    if (!accountId) return { balance: 0, transactions: [] };
+    const snapshot = await AsyncStorage.getItem(accountKey('praharipay_wallet_v2', accountId));
+    if (snapshot) return JSON.parse(snapshot);
 
-const readWithLegacyFallback = async (baseKey) => {
-    const userScoped = await scopedKey(baseKey);
-    const scopedVal = await AsyncStorage.getItem(userScoped);
-    if (scopedVal !== null) {
-        return { key: userScoped, value: scopedVal };
-    }
+    // Legacy shared keys don't identify an account. Only import scoped entries
+    // where the transaction itself ties the record to this account.
+    const history = await AsyncStorage.getItem(accountKey(LEDGER_KEY, accountId));
+    return {
+        balance: 0,
+        transactions: (history ? JSON.parse(history) : []).filter(tx => ownsPayment(tx, accountId)),
+    };
+}
 
-    const legacyVal = await AsyncStorage.getItem(baseKey);
-    if (legacyVal !== null && userScoped !== baseKey) {
-        await AsyncStorage.setItem(userScoped, legacyVal);
-        return { key: userScoped, value: legacyVal };
-    }
-
-    return { key: userScoped, value: null };
-};
-
-// --- Balance ---
-export const getBalance = async () => {
-    const { value: stored } = await readWithLegacyFallback(BALANCE_KEY);
-    return stored ? parseFloat(stored) : DEFAULT_BALANCE;
-};
-
-export const setBalance = async (amount) => {
-    const key = await scopedKey(BALANCE_KEY);
-    await AsyncStorage.setItem(key, amount.toString());
-};
-
-// --- Offline Mode ---
-export const isOfflineMode = async () => {
-    const { value: val } = await readWithLegacyFallback(OFFLINE_KEY);
-    return val === 'true';
-};
-
-export const setOfflineMode = async (enabled) => {
-    const key = await scopedKey(OFFLINE_KEY);
-    await AsyncStorage.setItem(key, enabled ? 'true' : 'false');
-};
-
-// --- Transactions ---
-export const getTransactions = async () => {
-    const { value: data } = await readWithLegacyFallback(LEDGER_KEY);
-    return data ? JSON.parse(data) : [];
-};
-
-export const saveTransaction = async (tx) => {
-    const existing = await getTransactions();
-    existing.push(tx);
-    const key = await scopedKey(LEDGER_KEY);
-    await AsyncStorage.setItem(key, JSON.stringify(existing));
-};
-
-export const updateTransaction = async (txId, updates) => {
-    const existing = await getTransactions();
-    const updated = existing.map((tx) =>
-        tx.transaction_id === txId ? { ...tx, ...updates } : tx
-    );
-    const key = await scopedKey(LEDGER_KEY);
-    await AsyncStorage.setItem(key, JSON.stringify(updated));
-};
-
-export const updateTransactions = async (updatesByTxId) => {
-    const existing = await getTransactions();
-    const updated = existing.map((tx) => {
-        const updates = updatesByTxId[tx.transaction_id];
-        return updates ? { ...tx, ...updates } : tx;
+function updateWallet(accountId, update) {
+    if (!accountId) return Promise.reject(new Error('Sign in to access your wallet'));
+    const write = writes.then(async () => {
+        const wallet = await readWallet(accountId);
+        const next = update(wallet);
+        await AsyncStorage.setItem(accountKey('praharipay_wallet_v2', accountId), JSON.stringify(next));
+        return next;
     });
+    writes = write.catch(() => {});
+    return write;
+}
 
-    const key = await scopedKey(LEDGER_KEY);
-    await AsyncStorage.setItem(key, JSON.stringify(updated));
-    return updated;
+export const getBalance = async () => (await readWallet(await currentAccount())).balance;
+
+export const setBalance = async (amount, accountId) => {
+    if (!Number.isFinite(amount) || amount < 0) return;
+    await updateWallet(accountId ?? await currentAccount(), wallet => ({ ...wallet, balance: amount }));
 };
 
-// --- Deduplication ---
-export const transactionExists = async (txId) => {
-    const existing = await getTransactions();
-    return existing.some((tx) => tx.transaction_id === txId);
+export const isOfflineMode = async () => {
+    const accountId = await currentAccount();
+    return !!accountId && await AsyncStorage.getItem(accountKey(OFFLINE_KEY, accountId)) === 'true';
 };
 
-// --- P2P Pending Balance ---
-const P2P_CREDITS_KEY = 'praharipay_p2p_credits';
-
-export const creditPendingBalance = async (amount) => {
-    const currentBalance = await getBalance();
-    await setBalance(currentBalance + amount);
-
-    // Track pending P2P credits separately for reconciliation
-    const creditsKey = await scopedKey(P2P_CREDITS_KEY);
-    const rawCredits = await AsyncStorage.getItem(creditsKey);
-    const credits = rawCredits ? JSON.parse(rawCredits) : { total: 0, count: 0 };
-    credits.total += amount;
-    credits.count += 1;
-    await AsyncStorage.setItem(creditsKey, JSON.stringify(credits));
+export const setOfflineMode = async enabled => {
+    const accountId = await currentAccount();
+    if (accountId) await AsyncStorage.setItem(accountKey(OFFLINE_KEY, accountId), String(enabled));
 };
 
-export const getPendingP2PCredits = async () => {
-    const creditsKey = await scopedKey(P2P_CREDITS_KEY);
-    const raw = await AsyncStorage.getItem(creditsKey);
-    return raw ? JSON.parse(raw) : { total: 0, count: 0 };
+export const getTransactions = async () => (await readWallet(await currentAccount())).transactions;
+
+export const saveTransaction = async (transaction, accountId) => {
+    const owner = accountId ?? await currentAccount();
+    if (!owner || !ownsPayment(transaction, owner)) throw new Error('Payment does not belong to this wallet');
+    await updateWallet(owner, wallet => {
+        const existing = wallet.transactions.find(tx => tx.transaction_id === transaction.transaction_id);
+        if (existing) return wallet;
+        return { ...wallet, transactions: [...wallet.transactions, transaction] };
+    });
 };
 
+export const updateTransactions = async (updatesByTxId, balance, accountId) => {
+    const owner = accountId ?? await currentAccount();
+    const wallet = await updateWallet(owner, current => ({
+        balance: Number.isFinite(balance) && balance >= 0 ? balance : current.balance,
+        transactions: current.transactions.map(tx => {
+            const update = updatesByTxId[tx.transaction_id];
+            return update ? { ...tx, ...update } : tx;
+        }),
+    }));
+    return wallet.transactions;
+};
+export const updateTransaction = (id, fields) => updateTransactions({ [id]: fields });
+export const transactionExists = async id => (await getTransactions()).some(tx => tx.transaction_id === id);
+
+
+
+export const mergeServerWallet = async (accountId, balance, transactions) => {
+    const wallet = await updateWallet(accountId, current => {
+        const payments = new Map(current.transactions.map(tx => [tx.transaction_id, tx]));
+        for (const tx of transactions) payments.set(tx.transaction_id, { ...tx, status: tx.synced ? 'synced' : 'pending' });
+        return {
+            balance: Number.isFinite(balance) && balance >= 0 ? balance : current.balance,
+            transactions: Array.from(payments.values()).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)),
+        };
+    });
+    return wallet.transactions;
+};

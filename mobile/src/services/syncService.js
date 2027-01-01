@@ -1,5 +1,8 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { accessTokenFor } from './authService';
+import { submitOnlinePayment } from './paymentService';
+import { updateTransactions, mergeServerWallet } from './ledgerService';
 import { Platform } from 'react-native';
 import { API_BASE_URL, API_TIMEOUT_MS } from './apiConfig';
 
@@ -70,24 +73,25 @@ const buildSyncPayload = async (transactions) => {
         throw new Error('Not logged in');
     }
 
-    const syncable = transactions.filter((tx) => tx?.sender_id === currentUserId);
-    return { syncable };
+    const syncable = transactions.filter(tx => !tx.synced && tx.status !== 'rejected' && (tx.sender_id === currentUserId || tx.receiver_id === currentUserId));
+    return { syncable, currentUserId };
 };
 
 const postSync = async (transactions) => {
-    const accessToken = await AsyncStorage.getItem('access_token');
-    if (!accessToken) {
-        throw new Error('Missing access token');
+    const { syncable, currentUserId } = await buildSyncPayload(transactions);
+    const results = [];
+    for (const tx of syncable.filter(entry => entry.status === 'pending_online')) {
+        results.push(await submitOnlinePayment(tx));
     }
-
-    const { syncable } = await buildSyncPayload(transactions);
-    if (syncable.length === 0) {
+    const offline = syncable.filter(tx => tx.status !== 'pending_online');
+    if (offline.length === 0) {
         return {
-            status: 'no_owned_transactions',
-            results: [],
+            status: 'synced',
+            results,
         };
     }
 
+    const accessToken = await accessTokenFor(currentUserId);
     let lastError = null;
 
     for (const baseURL of candidateBaseUrls) {
@@ -100,8 +104,20 @@ const postSync = async (transactions) => {
         });
 
         try {
-            const response = await syncClient.post('/sync', syncable);
-            return response.data;
+            for (let start = 0; start < offline.length; start += 100) {
+                const batch = offline.slice(start, start + 100);
+                const response = await syncClient.post('/sync', batch).catch(async error => {
+                    if (error.response?.status !== 401) throw error;
+                    const fresh = await accessTokenFor(currentUserId, true);
+                    return syncClient.post('/sync', batch, { headers: { Authorization: `Bearer ${fresh}` } });
+                });
+                const updates = Object.fromEntries(response.data.results.map(result => [
+                    result.transaction_id, { ...result, status: result.synced ? 'synced' : 'pending' },
+                ]));
+                await updateTransactions(updates, undefined, currentUserId);
+                results.push(...response.data.results);
+            }
+            return { status: 'synced', results };
         } catch (error) {
             lastError = error;
 
@@ -121,3 +137,19 @@ export const syncTransactions = async (transactions) => {
 export const syncSingleTransaction = async (transaction) => {
     return postSync([transaction]);
 };
+
+
+
+export async function refreshServerWallet() {
+    const accountId = await AsyncStorage.getItem('user_id');
+    const client = axios.create({ baseURL: API_BASE_URL, timeout: API_TIMEOUT_MS });
+    const load = async token => {
+        const config = { headers: { Authorization: `Bearer ${token}` } };
+        return Promise.all([client.get('/auth/profile', config), client.get('/ledger/' + encodeURIComponent(accountId), config)]);
+    };
+    const [profile, ledger] = await load(await accessTokenFor(accountId)).catch(async error => {
+        if (error.response?.status !== 401) throw error;
+        return load(await accessTokenFor(accountId, true));
+    });
+    return mergeServerWallet(accountId, profile.data.balance, ledger.data.transactions);
+}

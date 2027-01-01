@@ -61,7 +61,7 @@ export const loginUser = async (username, password) => {
             headers: { Authorization: `Bearer ${response.data.access_token}` },
         });
         if (typeof profile?.data?.balance === 'number') {
-            await setBalance(profile.data.balance);
+            await setBalance(profile.data.balance, response.data.user_id);
         }
     } catch {
         // keep login successful even if profile refresh fails
@@ -86,3 +86,29 @@ export const logoutUser = async () => {
 export const getCurrentUsername = async () => {
     return AsyncStorage.getItem('username');
 };
+
+
+
+let refreshInFlight;
+export async function accessTokenFor(accountId, forceRefresh = false) {
+    const values = Object.fromEntries(await AsyncStorage.multiGet(['user_id', 'access_token', 'refresh_token']));
+    if (values.user_id !== accountId || !values.refresh_token) throw new Error('Sign in to continue');
+    if (values.access_token && !forceRefresh) return values.access_token;
+    if (refreshInFlight?.refreshToken === values.refresh_token) return refreshInFlight.promise;
+
+    const request = {
+        refreshToken: values.refresh_token,
+        promise: authClient.post('/auth/refresh', { refresh_token: values.refresh_token }).then(async ({ data }) => {
+            const stored = await AsyncStorage.getItem('refresh_token');
+            if (stored !== values.refresh_token || data.user_id !== accountId) throw new Error('Account changed');
+            await AsyncStorage.multiSet([['access_token', data.access_token], ['refresh_token', data.refresh_token]]);
+            return data.access_token;
+        }),
+    };
+    refreshInFlight = request;
+    try {
+        return await request.promise;
+    } finally {
+        if (refreshInFlight === request) refreshInFlight = undefined;
+    }
+}

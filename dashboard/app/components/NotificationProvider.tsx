@@ -14,7 +14,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AUTH_STATE_CHANGE_EVENT } from "../services/api";
-import { TransactionEvent, useTransactionStream } from "../hooks/useTransactionStream";
+import {
+  TransactionEvent,
+  useTransactionStream,
+} from "../hooks/useTransactionStream";
 import TransactionToast, { type ToastEntry } from "./TransactionToast";
 
 const getStoredToken = () =>

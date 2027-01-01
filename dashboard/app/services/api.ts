@@ -1,4 +1,4 @@
-import { API_BASE_URL, APNA_RASHI_PARTNER_TOKEN } from "../lib/apiBaseUrl";
+import { API_BASE_URL } from "../lib/apiBaseUrl";
 
 export const API_URL = API_BASE_URL;
 export const AUTH_STATE_CHANGE_EVENT = 'praharipay-auth-state-changed';
@@ -302,11 +302,6 @@ export interface LoanApplicationListResponse {
     total: number;
 }
 
-export interface SimulateApnaRashiStatusRequest {
-    application_id: string;
-    status: LoanApplicationStatus;
-}
-
 export const fetchSpendAnalysis = async (userId: string): Promise<SpendAnalysisResponse | null> => {
     try {
         const res = await authFetch(`${API_URL}/spend/analyze/${userId}`);
@@ -331,21 +326,6 @@ export const fetchConfidenceScore = async (
 ): Promise<ConfidenceScoreResponse | null> => {
     try {
         const res = await authFetch(`${API_URL}/spend/credit-score/${userId}?lookback_months=${lookbackMonths}`);
-        if (!res.ok) return null;
-        return res.json();
-    } catch {
-        return null;
-    }
-};
-
-export const seedDemoActivityForUser = async (
-    userId: string,
-    count: number = 24,
-): Promise<{ status: string; user_id: string; created_count: number } | null> => {
-    try {
-        const res = await authFetch(`${API_URL}/spend/seed-demo/${userId}?count=${count}`, {
-            method: 'POST',
-        });
         if (!res.ok) return null;
         return res.json();
     } catch {
@@ -393,35 +373,6 @@ export const fetchLoanApplications = async (): Promise<LoanApplicationListRespon
     } catch {
         return null;
     }
-};
-
-export const simulateApnaRashiStatusUpdate = async (
-    payload: SimulateApnaRashiStatusRequest,
-): Promise<ApplyLoanApnaRashiResponse> => {
-    const partnerToken = APNA_RASHI_PARTNER_TOKEN;
-    let res = await fetch(`${API_URL}/loans/apnarashi-callback`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'x-partner-token': partnerToken,
-        },
-        body: JSON.stringify(payload),
-    });
-    if (res.status === 404) {
-        res = await fetch(`${API_URL}/spend/loan/apnarashi-callback`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-partner-token': partnerToken,
-            },
-            body: JSON.stringify(payload),
-        });
-    }
-    if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.detail || 'Failed to simulate status update');
-    }
-    return res.json();
 };
 
 // ── AI Insights ──
@@ -501,7 +452,7 @@ export interface GossipSubmitPayload {
     message_id: string;
     transaction_id: string;
     source_peer_id: string;
-    payload: Record<string, unknown>;
+    payload: string;
     hops: number;
 }
 
@@ -641,4 +592,3 @@ export const fetchTrustScore = async (userId: string): Promise<number | null> =>
         return data.adjustment ?? null;
     } catch { return null; }
 };
-

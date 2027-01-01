@@ -1,0 +1,169 @@
+/* All page breakpoints use this width. Tables and charts keep their own containers. */
+.site-width {
+  container: site / inline-size;
+  margin-inline: auto;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+.desktop-controls {
+  display: none;
+}
+.view-shell[data-view="mobile"] {
+  background: #e8eeed;
+}
+[data-view="mobile"] .site-width {
+  max-width: 412px;
+  box-shadow:
+    0 0 0 1px #1623220a,
+    0 10px 48px #1623220d;
+}
+[data-view="mobile"] dialog {
+  max-width: min(386px, 94vw);
+}
+[data-view="mobile"] .toasts {
+  right: max(16px, calc(50% - 190px));
+}
+.view-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  background: white;
+  color: #38504a;
+  min-height: 40px;
+  padding-inline: 12px;
+  border: 1px solid #dce3e3;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 550;
+  box-shadow: 0 1px 2px #102f2810;
+}
+.view-picker svg {
+  width: 17px;
+  height: 17px;
+}
+.view-picker svg:last-of-type {
+  width: 14px;
+  height: 14px;
+}
+.view-picker select,
+.auth .view-picker select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  font-size: 16px;
+}
+.view-picker:focus-within {
+  outline: 3px solid #41bf9a;
+  outline-offset: 2px;
+}
+.view-picker:hover {
+  border-color: #91beb0;
+  color: var(--accent);
+}
+.auth {
+  position: relative;
+}
+.auth > .view-picker {
+  position: absolute;
+  right: clamp(24px, 3cqw, 50px);
+  top: 32px;
+  z-index: 1;
+}
+@container site (min-width: 786px) {
+  .auth form,
+  .auth .recover {
+    margin-block: 70px 28px;
+  }
+}
+@container site (max-width: 785px) {
+  .auth > .view-picker {
+    top: clamp(45px, 9svh, 84px);
+    transform: translateY(-50%);
+    right: max(24px, calc(50% - 184px));
+    background: #003d33a6;
+    border-color: #ffffff59;
+    color: white;
+    box-shadow: none;
+  }
+}
+@container site (max-width: 1140px) {
+  .tools .view-picker span {
+    display: none;
+  }
+  .tools .view-picker {
+    gap: 4px;
+    padding-inline: 9px;
+  }
+}
+@container site (max-width: 560px) {
+  .tools .view-picker {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0 5px;
+    gap: 2px;
+  }
+  .tools .view-picker svg:first-child {
+    width: 20px;
+    height: 20px;
+  }
+}
+@container site (max-width: 370px) {
+  .tools .view-picker svg:last-of-type {
+    display: none;
+  }
+  .tools .view-picker {
+    width: 32px;
+  }
+  .auth > .view-picker {
+    right: 14px;
+    padding-inline: 8px;
+  }
+}
+
+/* A phone can pan across the desktop layout without losing the switch. */
+@media (max-width: 1000px) {
+  .view-shell[data-view="desktop"] {
+    padding-top: 57px;
+  }
+  [data-view="desktop"] .desktop-controls {
+    display: flex;
+    position: fixed;
+    height: 57px;
+    left: 0;
+    top: 0;
+    z-index: 5;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: white;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  [data-view="desktop"] .site-width {
+    width: 1160px;
+    position: relative;
+  }
+  [data-view="desktop"][data-fit="true"] .site-width {
+    zoom: var(--desktop-scale, 1);
+  }
+  [data-view="desktop"] .site .view-picker {
+    display: none;
+  }
+  [data-view="desktop"] aside {
+    position: absolute;
+  }
+  [data-view="desktop"] :is(.app, .auth) {
+    min-height: max(900px, 100dvh - 57px);
+  }
+}

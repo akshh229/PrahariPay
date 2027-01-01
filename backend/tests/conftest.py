@@ -33,7 +33,7 @@ def db_session(tmp_path):
 
 
 @pytest.fixture(scope="function")
-def client(db_session):
+def client(db_session, monkeypatch):
     """FastAPI TestClient with overridden DB dependency."""
 
     def override_get_db():
@@ -42,10 +42,13 @@ def client(db_session):
         finally:
             pass
 
+    monkeypatch.setattr('app.main.init_db', lambda: None)
     app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as c:
-        yield c
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app) as c:
+            yield c
+    finally:
+        app.dependency_overrides.clear()
 
 
 @pytest.fixture
@@ -88,3 +91,17 @@ def auth_header(registered_user):
 def merchant_header(merchant_user):
     """Authorization header for the merchant."""
     return {"Authorization": f"Bearer {merchant_user['access_token']}"}
+
+
+
+@pytest.fixture
+def funded_sender(registered_user, db_session):
+    from app.core.security import generate_keypair
+    from app.db.models import User
+
+    user = db_session.get(User, registered_user["user_id"])
+    private_key, user.public_key = generate_keypair()
+    user.balance = 20_000
+    user.offline_credit_limit = 20_000
+    db_session.commit()
+    return user, private_key

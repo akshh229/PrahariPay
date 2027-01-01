@@ -1,0 +1,192 @@
+/* Keep monetary values and QR pixels stable while the interface moves. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes unfold {
+  from {
+    transform: translateY(10px) scale(0.975);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+@keyframes silk-in {
+  from {
+    transform: translate3d(-9%, 6%, 0) rotate(5deg);
+    opacity: 0.2;
+  }
+  to {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 1;
+  }
+}
+@keyframes silk-light {
+  from {
+    transform: translate3d(6%, -12%, 0) rotate(2deg);
+    opacity: 0.05;
+  }
+  to {
+    transform: translate3d(0, 0, 0) rotate(-8deg);
+    opacity: 0.32;
+  }
+}
+@keyframes sweep {
+  from {
+    clip-path: inset(-5% 101% -5% -5%);
+  }
+  to {
+    clip-path: inset(-5% -5% -5% -5%);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-out: cubic-bezier(0.2, 0.75, 0.24, 1);
+  }
+  .auth .silk {
+    animation: silk-in 2.4s var(--ease-out) both;
+  }
+  .auth .silk::after {
+    animation: silk-light 3.8s var(--ease-out) both;
+  }
+  .auth .wallet .logo {
+    animation: reveal 0.35s ease-out;
+  }
+  .auth .wallet h2 {
+    animation: rise 0.54s 0.04s var(--ease-out) backwards;
+  }
+  .auth .wallet p {
+    animation: rise 0.54s 0.12s var(--ease-out) backwards;
+  }
+  .auth form,
+  .recover {
+    animation: rise 0.34s var(--ease-out);
+  }
+  .entry-loading {
+    animation: reveal 0.25s 0.12s backwards;
+  }
+
+  aside {
+    animation: menu-in 0.28s var(--ease-out);
+  }
+  nav a[aria-current] svg {
+    animation: unfold 0.26s var(--ease-out);
+  }
+  main > :is(.panel, .split, .overview, .metrics, .stack) {
+    animation: rise 0.32s var(--ease-out) backwards;
+  }
+  main > :is(.panel, .split, .overview, .metrics, .stack):nth-child(2) {
+    animation-delay: 55ms;
+  }
+  main > :is(.panel, .split, .overview, .metrics, .stack):nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .plot > svg {
+    animation: sweep 0.64s var(--ease-out);
+  }
+  .plot .pin {
+    animation: reveal 0.16s 0.46s backwards;
+  }
+  .plot:hover > svg,
+  .plot:hover .pin,
+  .plot:focus-visible :is(svg, .pin) {
+    animation-duration: 0s;
+    animation-delay: 0s;
+  }
+  .bar progress {
+    animation: sweep 0.65s var(--ease-out);
+  }
+  dialog[open],
+  .toasts .panel {
+    animation: unfold 0.21s var(--ease-out);
+  }
+  dialog[open]::backdrop {
+    animation: reveal 0.18s ease-out;
+  }
+  .receipt > svg,
+  details[open] > p,
+  .warning,
+  .copy svg {
+    animation: reveal 0.2s ease-out;
+  }
+  .spinner,
+  .syncbar [aria-busy="true"] svg {
+    animation: spin 0.85s linear infinite;
+  }
+  input,
+  select,
+  textarea {
+    transition:
+      border-color 0.18s,
+      box-shadow 0.18s;
+  }
+  .payment {
+    transition: background-color 0.15s;
+  }
+  .payment > svg,
+  .textlink svg,
+  .btn svg,
+  .walletActions svg,
+  nav a svg {
+    transition: transform 0.2s var(--ease-out);
+  }
+  @media (hover: hover) {
+    .btn:not(:disabled):hover,
+    .walletActions a:hover {
+      transform: translateY(-1px);
+    }
+    .payment:hover > svg,
+    .auth .primary:hover svg,
+    .textlink:hover svg {
+      transform: translateX(3px);
+    }
+    nav a:hover svg,
+    .walletActions a:hover svg {
+      transform: scale(1.08);
+    }
+  }
+  .btn:not(:disabled):active,
+  .walletActions a:active,
+  .icon:active {
+    transform: scale(0.975);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  a {
+    transition: none;
+  }
+}

@@ -14,7 +14,6 @@ from app.models.transaction import Transaction
 from app.services.reconciliation import (
     calculate_risk_score,
     classify_risk,
-    reconcile_transaction,
 )
 
 
@@ -66,20 +65,6 @@ class TestRiskScoring:
         score, flags = calculate_risk_score(tx, db_session)
         assert "HIGH_AMOUNT" in flags
         assert score >= 0.2
-
-    def test_duplicate_token_flag(self, db_session):
-        token = uuid.uuid4()
-        # Pre-register a token
-        used = UsedToken(
-            token_id=str(token), transaction_id="old_tx"
-        )
-        db_session.add(used)
-        db_session.commit()
-
-        tx = make_tx(token_id=token)
-        score, flags = calculate_risk_score(tx, db_session)
-        assert "DUPLICATE_TOKEN" in flags
-        assert score >= 0.5
 
     def test_no_peer_propagation_flag(self, db_session):
         tx = make_tx(propagated_to_peers=0)
@@ -147,53 +132,3 @@ class TestRiskScoring:
         )
         score, flags = calculate_risk_score(tx, db_session)
         assert score <= 1.0
-
-
-class TestReconcileTransaction:
-    def test_reconcile_stores_in_db(self, db_session):
-        tx = make_tx()
-        result = reconcile_transaction(tx, db_session)
-        assert result["synced"] is True
-
-        # Verify in DB
-        stored = (
-            db_session.query(TransactionRecord)
-            .filter(
-                TransactionRecord.transaction_id
-                == str(tx.transaction_id)
-            )
-            .first()
-        )
-        assert stored is not None
-        assert stored.risk_score is not None
-        assert stored.classification is not None
-
-    def test_reconcile_registers_token(self, db_session):
-        token = uuid.uuid4()
-        tx = make_tx(token_id=token)
-        reconcile_transaction(tx, db_session)
-
-        used = (
-            db_session.query(UsedToken)
-            .filter(UsedToken.token_id == str(token))
-            .first()
-        )
-        assert used is not None
-
-    def test_reconcile_duplicate_token_not_re_registered(self, db_session):
-        token = uuid.uuid4()
-        # First pass
-        tx1 = make_tx(token_id=token)
-        reconcile_transaction(tx1, db_session)
-
-        # Second pass (same token, different tx)
-        tx2 = make_tx(token_id=token)
-        result = reconcile_transaction(tx2, db_session)
-        assert "DUPLICATE_TOKEN" in result["risk_flags"]
-
-        count = (
-            db_session.query(UsedToken)
-            .filter(UsedToken.token_id == str(token))
-            .count()
-        )
-        assert count == 1  # Not re-registered

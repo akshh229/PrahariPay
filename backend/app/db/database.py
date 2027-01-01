@@ -3,7 +3,7 @@ PrahariPay Database Engine
 SQLAlchemy setup with SQLite (swappable to PostgreSQL via DATABASE_URL).
 """
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from datetime import timedelta
 import random
@@ -42,17 +42,19 @@ def init_db():
     import app.db.models  # noqa: F401 — ensure models are registered
 
     Base.metadata.create_all(bind=engine)
-    _apply_sqlite_compat_migrations()
+    _apply_compat_migrations()
     demo_user_ids = _seed_demo_users()
     _seed_demo_transactions(demo_user_ids)
+    from app.db.models import GossipMessage
+    with SessionLocal.begin() as db:
+        db.query(GossipMessage).filter(GossipMessage.received_at < utcnow() - timedelta(days=30)).delete()
 
 
 def _apply_sqlite_compat_migrations():
-    """Backfill columns for existing SQLite DBs without full migration tooling."""
-    if not settings.DATABASE_URL.startswith("sqlite"):
-        return
-
+    """Upgrade schemas created before these columns and indexes existed."""
     expected_columns = {
+        "users": {"ppay_id": "VARCHAR(120)", "auth_version": "INTEGER NOT NULL DEFAULT 0"},
+        "recovery_requests": {"claim_digest": "VARCHAR(64)"},
         "transactions": {
             "risk_flags": "TEXT",
             "category": "VARCHAR",
@@ -62,10 +64,7 @@ def _apply_sqlite_compat_migrations():
 
     with engine.begin() as conn:
         for table_name, columns in expected_columns.items():
-            existing = {
-                row[1]
-                for row in conn.execute(text(f"PRAGMA table_info({table_name})")).fetchall()
-            }
+            existing = {column["name"] for column in inspect(conn).get_columns(table_name)}
 
             for column_name, column_type in columns.items():
                 if column_name in existing:
@@ -76,6 +75,18 @@ def _apply_sqlite_compat_migrations():
                     )
                 )
 
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_ppay_id ON users (ppay_id)"))
+        for table, keys in (
+            ("budget_thresholds", "user_id, category"),
+            ("recovery_approvals", "recovery_id, guardian_id"),
+        ):
+            # Retain the latest entry when an older database contains duplicate rows.
+            conn.execute(text(
+                f"DELETE FROM {table} WHERE id NOT IN (SELECT MAX(id) FROM {table} GROUP BY {keys})"
+            ))
+            conn.execute(text(
+                f"CREATE UNIQUE INDEX IF NOT EXISTS uq_{table}_pair ON {table} ({keys})"
+            ))
         conn.execute(
             text(
                 "CREATE INDEX IF NOT EXISTS idx_transactions_sender_timestamp "

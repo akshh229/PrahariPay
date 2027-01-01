@@ -11,23 +11,24 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from jose import JWTError, jwt
-from passlib.context import CryptContext
+import bcrypt
+import jwt
 
 from app.core.config import settings
 from app.core.time import utcnow
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 # ─── Password Hashing ───────────────────────────────────────────────
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
+    except ValueError:
+        return False
 
 
 def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
 # ─── JWT Tokens ──────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ def decode_token(token: str) -> Optional[dict]:
             token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
         return payload
-    except JWTError:
+    except jwt.InvalidTokenError:
         return None
 
 
@@ -99,5 +100,5 @@ def verify_signature(public_key_pem: str, data: str, signature_b64: str) -> bool
         signature = base64.b64decode(signature_b64)
         public_key.verify(signature, data.encode(), ec.ECDSA(hashes.SHA256()))
         return True
-    except (InvalidSignature, Exception):
+    except (InvalidSignature, ValueError, TypeError, AttributeError):
         return False

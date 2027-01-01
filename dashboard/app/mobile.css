@@ -1,0 +1,449 @@
+/* Shared brand, wallet, chart and payment styles live in globals.css.
+   These rules adapt the app navigation and controls to a phone. */
+.page-heading {
+  display: contents;
+}
+
+.mobile-ui {
+  --tab-height: calc(66px + env(safe-area-inset-bottom));
+  color: var(--ink);
+}
+.mobile-ui .site {
+  --gap: 14px;
+  --pad: 17px;
+}
+.mobile-ui .app {
+  padding-inline: clamp(14px, 4.4cqw, 22px);
+  padding-bottom: calc(var(--tab-height) + 22px);
+}
+.mobile-ui .receipt {
+  scroll-margin-bottom: calc(var(--tab-height) + 16px);
+}
+.mobile-ui .toasts {
+  bottom: calc(var(--tab-height) + 12px);
+}
+.mobile-ui .btn {
+  min-height: 42px;
+  font-size: 13px;
+}
+.mobile-ui input:not([type="checkbox"], .big),
+.mobile-ui textarea {
+  font-size: 16px;
+}
+
+/* Keep the desktop sign-in artwork and the same live form. */
+.mobile-ui .auth {
+  padding: 12px 12px 24px;
+  align-content: start;
+  grid-template-rows: auto auto;
+  gap: clamp(24px, 5svh, 52px);
+}
+.mobile-ui .auth .wallet {
+  min-height: clamp(164px, 25svh, 240px);
+  justify-content: space-between;
+  padding: 20px 22px 24px;
+  border-radius: 20px;
+}
+.mobile-ui .auth .wallet h2 {
+  display: block;
+  font-size: clamp(24px, 8.1cqw, 34px);
+  margin: 24px 0 0;
+  line-height: 1.08;
+  letter-spacing: -0.05em;
+}
+.mobile-ui .auth .silk {
+  inset: 3% -15% -1% 18%;
+  mask-image: linear-gradient(to right, transparent 4%, #000 74%);
+}
+.mobile-ui .auth > .view-picker {
+  top: 30px;
+  right: 30px;
+  transform: none;
+  padding: 0 10px;
+  font-size: 12px;
+  min-height: 36px;
+}
+.mobile-ui .auth form {
+  padding: 0 12px;
+  gap: 20px;
+  align-self: start;
+}
+.mobile-ui .auth .recover {
+  align-self: start;
+}
+.mobile-ui .recover > .textlink {
+  margin-inline: auto;
+}
+
+/* Brand and account tools above the page title. */
+.mobile-ui header {
+  height: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 8px;
+  padding: 15px 0;
+}
+.mobile-ui header .logo {
+  font-size: 20px;
+  gap: 5px;
+  width: fit-content;
+}
+.mobile-ui header .logo span {
+  width: 27px;
+  height: 30px;
+}
+.mobile-ui header .tools {
+  gap: 6px;
+}
+.mobile-ui .tools .view-picker {
+  min-height: 36px;
+  background: white;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+}
+.mobile-ui .tools .view-picker svg:first-child {
+  width: 17px;
+}
+.mobile-ui header .avatar {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+}
+.mobile-ui .page-heading {
+  grid-column: 1/-1;
+  grid-row: 2;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.mobile-ui .page-heading h1 {
+  font-size: 23px;
+  line-height: 1.15;
+}
+.mobile-ui .page-heading .demo {
+  font-size: 11px;
+  padding: 3px 8px;
+}
+.mobile-ui .page-heading .finder {
+  display: flex;
+  width: auto;
+  min-height: 36px;
+  padding: 6px 11px;
+  gap: 7px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.mobile-ui .page-heading .finder svg {
+  width: 16px;
+  height: 16px;
+}
+.mobile-ui .page-heading .finder span {
+  display: block;
+}
+.mobile-ui .overview .wallet {
+  min-height: 212px;
+  padding: 20px 21px;
+}
+.mobile-ui .overview .amount {
+  font-size: clamp(27px, 11.5cqw, 42px);
+  margin: 12px 0 3px;
+}
+.mobile-ui .overview .handle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.offline-limit {
+  margin: 2px 0 18px;
+  font-size: 12px;
+  color: #d1f3e8;
+}
+.app-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+.app-counts a {
+  background: #003d3359;
+  border: 1px solid #ffffff59;
+  backdrop-filter: blur(7px);
+  justify-content: center;
+  flex: 1 1 auto;
+  padding: 7px 5px;
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 540;
+  gap: 6px;
+}
+.app-counts svg {
+  width: 15px;
+  height: 15px;
+}
+.app-counts a:hover {
+  background: #003d3380;
+}
+
+.wallet-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.wallet-actions > :is(a, button) {
+  flex-direction: column;
+  justify-content: center;
+  min-height: 82px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  box-shadow: 0 2px 5px #172e2605;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 590;
+}
+.wallet-actions svg {
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  color: var(--accent);
+  background: var(--pale);
+  border-radius: 11px;
+}
+.wallet-actions > :is(a, button):hover {
+  border-color: #96c9ba;
+  background: #f3faf7;
+}
+.mobile-ui .overview .chart {
+  min-height: 226px;
+  gap: 6px;
+}
+.mobile-ui .overview .plot {
+  min-height: 96px;
+  margin-top: 12px;
+  margin-bottom: 26px;
+}
+.risk-note {
+  padding: 12px 16px;
+  gap: 12px;
+}
+.risk-note > span {
+  background: var(--pale);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 12px;
+}
+.risk-note > span.attention {
+  background: #fff3da;
+  color: #915300;
+}
+.risk-note > svg {
+  margin-left: auto;
+  color: var(--muted);
+}
+.risk-note small {
+  font-size: 11px;
+}
+.risk-note strong {
+  font-size: 13px;
+  font-weight: 610;
+}
+.ledger-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 16px 18px;
+  gap: 16px;
+}
+.ledger-totals > div + div {
+  padding-left: 17px;
+  border-left: 1px solid var(--border);
+  color: var(--accent);
+}
+.ledger-totals strong {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.mobile-ui .app-sync {
+  align-items: center;
+  gap: 8px;
+}
+.app-sync > svg {
+  color: var(--accent);
+  width: 36px;
+  height: 36px;
+}
+.app-sync strong {
+  font-size: 30px;
+  line-height: 1;
+}
+.app-sync .btn {
+  width: 100%;
+  margin-top: 9px;
+}
+
+.app-tabs {
+  position: fixed;
+  z-index: 3;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 560px);
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  background: white;
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 18px #122b2008;
+  height: var(--tab-height);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+}
+[data-view="mobile"] .app-tabs {
+  max-width: 412px;
+}
+.app-tabs > :is(a, button) {
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 550;
+  border-radius: 12px;
+}
+.app-tabs svg {
+  width: 21px;
+  height: 21px;
+}
+.app-tabs > :is(a, button):hover,
+.app-tabs a[aria-current] {
+  color: var(--accent);
+  background: var(--pale);
+}
+.app-tabs a[aria-current] {
+  font-weight: 670;
+}
+.app-tabs a[aria-current] svg {
+  stroke-width: 2.15;
+}
+.scan-art {
+  background: var(--bg);
+  display: grid;
+  place-content: center;
+  border: 1px dashed var(--border);
+  padding: 28px;
+  border-radius: 15px;
+}
+.scan-art svg {
+  width: 80px;
+  height: 80px;
+  color: var(--accent);
+  stroke-width: 1.25;
+}
+.file-choice {
+  position: relative;
+  overflow: hidden;
+}
+.file-choice input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.file-choice:focus-within {
+  outline: 3px solid #41bf9a;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-ui .app-sync [aria-busy="true"] svg {
+    animation: spin 0.85s linear infinite;
+  }
+  .wallet-actions {
+    animation: rise 0.36s var(--ease-out) backwards;
+  }
+  .app-tabs a[aria-current] svg {
+    animation: unfold 0.22s var(--ease-out);
+  }
+  .wallet-actions > :active {
+    transform: scale(0.96);
+  }
+}
+@container site (max-width:420px) {
+  .mobile-ui .page-heading .finder span {
+    display: none;
+  }
+  .mobile-ui .page-heading .finder {
+    width: 36px;
+    padding: 0;
+  }
+  .mobile-ui .page-heading .finder svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+@container site (max-width:370px) {
+  .mobile-ui .app {
+    padding-inline: 12px;
+  }
+  .mobile-ui header {
+    gap: 9px 3px;
+  }
+  .mobile-ui header .tools {
+    gap: 3px;
+  }
+  .mobile-ui header .logo {
+    font-size: 18px;
+  }
+  .mobile-ui header .logo span {
+    width: 24px;
+  }
+  .mobile-ui .page-heading h1 {
+    font-size: 20px;
+  }
+  .wallet-actions {
+    gap: 6px;
+  }
+  .wallet-actions > :is(a, button) {
+    min-height: 74px;
+    font-size: 11px;
+  }
+  .mobile-ui .overview .wallet {
+    padding: 16px;
+    min-height: 196px;
+  }
+  .app-counts a {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .app-tabs > :is(a, button) {
+    font-size: 9.5px;
+  }
+  .mobile-ui .auth .wallet {
+    padding: 16px;
+  }
+  .mobile-ui .auth .logo {
+    font-size: 19px;
+  }
+  .mobile-ui .auth .logo span {
+    width: 25px;
+  }
+  .mobile-ui .auth > .view-picker {
+    right: 24px;
+    top: 28px;
+    padding: 0 7px;
+  }
+  .mobile-ui .auth form {
+    padding: 0 7px;
+    gap: 15px;
+  }
+}

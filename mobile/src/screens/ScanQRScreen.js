@@ -2,9 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Alert, TouchableOpacity, Animated, Easing } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { saveTransaction, getBalance, setBalance, isOfflineMode } from '../services/ledgerService';
-import { syncSingleTransaction } from '../services/syncService';
-import { broadcastTransaction as broadcastP2P, getP2PDeliveryReadiness } from '../services/p2pService';
+import { isOfflineMode } from '../services/ledgerService';
+import { submitOnlinePayment } from '../services/paymentService';
 import { generateUUID } from '../utils/uuid';
 import AnimatedScreen from '../components/AnimatedScreen';
 import AnimatedPressable from '../components/AnimatedPressable';
@@ -183,32 +182,24 @@ export default function ScanQRScreen({ navigation }) {
                 return;
             }
 
-            const currentBalance = await getBalance();
-            const offline = await isOfflineMode();
-            const p2pReady = getP2PDeliveryReadiness();
-
-            if (offline && !p2pReady.canDeliverNow) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-                Alert.alert(
-                    'Peer not reachable offline',
-                    'No nearby PrahariPay peer is connected right now. Connect both phones and wait for peer discovery before sending offline.'
-                );
+            if (await isOfflineMode()) {
+                Alert.alert('Connect to pay', 'Turn off offline mode and connect to confirm this payment.');
                 setScanned(false);
                 return;
             }
 
-            if (parsedAmount > currentBalance) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                Alert.alert('Insufficient Balance', `You need ₹${parsedAmount} but have ₹${currentBalance}`);
+            const confirmed = await new Promise(resolve => {
+                Alert.alert('Confirm payment', `Pay ₹${parsedAmount} to ${merchantId}?`, [
+                    { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+                    { text: 'Pay', onPress: () => resolve(true) },
+                ], { cancelable: true, onDismiss: () => resolve(false) });
+            });
+            if (!confirmed) {
                 setScanned(false);
                 return;
             }
 
-            // Valid QR parsed
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-
-            const senderId = (await AsyncStorage.getItem('user_id')) || 'user_001';
-
+            const senderId = await AsyncStorage.getItem('user_id');
             const transaction = {
                 transaction_id: generateUUID(),
                 sender_id: senderId,
@@ -217,51 +208,15 @@ export default function ScanQRScreen({ navigation }) {
                 invoice_id: invoiceId,
                 amount: parsedAmount,
                 timestamp: new Date().toISOString(),
-                token_id: generateUUID(),
-                signature: 'simulated_sig_' + Date.now(),
-                propagated_to_peers: 0,
                 synced: false,
             };
-
-            // Debit locally
-            await setBalance(currentBalance - parsedAmount);
-            await saveTransaction(transaction);
-
-            // Broadcast to nearby peers via P2P mesh (best-effort)
-            try {
-                await broadcastP2P(transaction);
-            } catch (e) {
-                console.warn('P2P broadcast failed (best-effort):', e?.message);
-            }
-
-            if (!offline) {
-                // Online: sync immediately
-                try {
-                    await syncSingleTransaction(transaction);
-                    await playPaymentAnimation(parsedAmount, merchantId);
-                    Alert.alert(
-                        '✅ Payment Sent',
-                        `₹${parsedAmount} paid to ${merchantId}\nSynced immediately.`,
-                        [{ text: 'OK', onPress: () => navigation.goBack() }]
-                    );
-                } catch (e) {
-                    await playPaymentAnimation(parsedAmount, merchantId);
-                    Alert.alert(
-                        '⚠️ Payment Saved Locally',
-                        `₹${parsedAmount} debited. Sync failed, will retry later.`,
-                        [{ text: 'OK', onPress: () => navigation.goBack() }]
-                    );
-                }
-            } else {
-                await playPaymentAnimation(parsedAmount, merchantId);
-                Alert.alert(
-                    '📴 Offline Payment Stored',
-                    `₹${parsedAmount} to ${merchantId}\nWill sync when online.`,
-                    [{ text: 'OK', onPress: () => navigation.goBack() }]
-                );
-            }
+            await submitOnlinePayment(transaction);
+            await playPaymentAnimation(parsedAmount, merchantId);
+            Alert.alert('Payment confirmed', `₹${parsedAmount} paid.`, [
+                { text: 'OK', onPress: () => setScanned(false) },
+            ]);
         } catch (e) {
-            Alert.alert('Error', `Could not parse QR code data.\n${e?.message || ''}`);
+            Alert.alert('Error', `Payment not confirmed. Check Sync before trying again.\n${e?.message || ''}`);
             setScanned(false);
         }
     };

@@ -11,8 +11,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import ai, auth, events, gossip, ledger, merchant, recovery, sync, spend, loans
+from app.api.v1 import ai, auth, events, gossip, ledger, merchant, recovery, sync, spend, loans, ppay
 from app.db.database import init_db
+from app.core.config import settings
 
 
 @asynccontextmanager
@@ -31,14 +32,15 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # TODO: restrict in production
-    allow_credentials=True,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # ─── Routers ─────────────────────────────────────────────────────────
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Auth"])
+app.include_router(ppay.router, prefix="/api/v1", tags=["PrahariPay ID"])
 app.include_router(sync.router, prefix="/api/v1", tags=["Sync"])
 app.include_router(ledger.router, prefix="/api/v1", tags=["Ledger"])
 app.include_router(recovery.router, prefix="/api/v1", tags=["Recovery"])

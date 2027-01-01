@@ -1,0 +1,120 @@
+{
+  "overspend_and_balance": {
+    "status": 200,
+    "before": 100000.0,
+    "after": 100000.0,
+    "response": {
+      "status": "synced",
+      "results": [
+        {
+          "transaction_id": "bb49e2d0-cf3c-4789-8c70-b46f72247852",
+          "risk_score": 0.4,
+          "classification": "Likely Honest Conflict",
+          "risk_flags": [
+            "HIGH_AMOUNT",
+            "VELOCITY_EXCEEDED"
+          ],
+          "synced": true
+        }
+      ]
+    }
+  },
+  "duplicate_token": {
+    "status": 200,
+    "response": {
+      "status": "synced",
+      "results": [
+        {
+          "transaction_id": "6153ec9e-69ff-4b08-93c0-0aa34e2f1db2",
+          "risk_score": 0.7,
+          "classification": "Suspicious",
+          "risk_flags": [
+            "DUPLICATE_TOKEN",
+            "VELOCITY_EXCEEDED"
+          ],
+          "synced": true
+        }
+      ]
+    }
+  },
+  "anonymous_financial_reads": {
+    "/api/v1/merchant/1053f63f-8cf3-415b-855e-eb624508b9a9/transactions": 200,
+    "/api/v1/merchant/1053f63f-8cf3-415b-855e-eb624508b9a9/summary": 200,
+    "/api/v1/spend/analyze/d8aa2908-7cab-4f84-b291-f996ad663129": 200,
+    "/api/v1/spend/credit-score/d8aa2908-7cab-4f84-b291-f996ad663129": 200,
+    "/api/v1/spend/insights/d8aa2908-7cab-4f84-b291-f996ad663129": 200,
+    "/api/v1/ledger/d8aa2908-7cab-4f84-b291-f996ad663129": 401
+  },
+  "anonymous_negative_budget": {
+    "status": 200,
+    "response": {
+      "status": "success",
+      "message": "Budget for FOOD set to -1.0"
+    }
+  },
+  "client_gossip_contract": {
+    "status": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "string_type",
+          "loc": [
+            "body",
+            "payload"
+          ],
+          "msg": "Input should be a valid string",
+          "input": {
+            "amount": 25,
+            "receiver_id": "1053f63f-8cf3-415b-855e-eb624508b9a9"
+          }
+        }
+      ]
+    }
+  },
+  "demo_seed_despite_disabled_setting": {
+    "status": 200,
+    "response": {
+      "status": "success",
+      "user_id": "d8aa2908-7cab-4f84-b291-f996ad663129",
+      "created_count": 5
+    }
+  },
+  "non_finite_amount_validation": {
+    "accepted": true,
+    "finite": false
+  },
+  "invalid_signature_with_registered_key": {
+    "status": 200,
+    "response": {
+      "status": "synced",
+      "results": [
+        {
+          "transaction_id": "597c3dd4-d24a-4818-b3c1-0402030059e8",
+          "risk_score": 0.5,
+          "classification": "Likely Honest Conflict",
+          "risk_flags": [
+            "VELOCITY_EXCEEDED",
+            "INVALID_SIGNATURE"
+          ],
+          "synced": true
+        }
+      ]
+    }
+  },
+  "partial_batch": {
+    "status": 403,
+    "first_transaction_persisted": true
+  },
+  "public_recovery_replacement": {
+    "old_status": "expired",
+    "new_status": "pending"
+  },
+  "keyless_recovery": {
+    "status": "approved",
+    "required_approvals": 1
+  },
+  "unregistered_ppay_routes": {
+    "set_handle": 404,
+    "transfer": 404
+  }
+}

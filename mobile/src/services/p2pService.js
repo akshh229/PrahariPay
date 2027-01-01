@@ -19,9 +19,9 @@ import { BleManager } from 'react-native-ble-plx';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, PermissionsAndroid } from 'react-native';
 import Constants from 'expo-constants';
-import { getTransactions, saveTransaction, creditPendingBalance } from './ledgerService';
-import { showPaymentNotification } from './notificationService';
+import { getTransactions, saveTransaction } from './ledgerService';
 import { generateUUID } from '../utils/uuid';
+import { createFrameReceiver, encodeFrames } from './bleFrames.mjs';
 
 // ─── Constants ───────────────────────────────────────────────────────
 const P2P_SERVICE_UUID = '0000ffff-0000-1000-8000-00805f9b34fb'; // Custom PrahariPay service
@@ -32,7 +32,7 @@ const P2P_STATUS_KEY = 'praharipay_p2p_status';
 const P2P_STATS_KEY = 'praharipay_p2p_stats';
 const PRAHARI_TX_TYPE = 'PRAHARI_TX';
 const PAYLOAD_VERSION = 1;
-const MAX_TX_PAYLOAD_SIZE = 512; // bytes: chunk large txs if needed
+const frameReceiver = createFrameReceiver();
 const TX_RELAY_TTL = 3; // hops: how many times to relay
 
 // ─── Module State ────────────────────────────────────────────────────
@@ -66,10 +66,8 @@ let stats = {
  * @param {string} userId - Current logged-in user's ID
  */
 export const initP2P = async (userId) => {
-    if (isActive) {
-        console.log('[P2P] Already active, skipping init');
-        return;
-    }
+    if (isActive && currentUserId === userId) return;
+    if (currentUserId && currentUserId !== userId) await stopP2P();
 
     currentUserId = userId;
 
@@ -122,10 +120,8 @@ export const initP2P = async (userId) => {
  * Stop P2P mesh. Call on logout or app going to deep background.
  */
 export const stopP2P = async () => {
-    if (!isActive) {
-        return;
-    }
-
+    currentUserId = null;
+    frameReceiver.clear();
     try {
         await stopScanning();
         await stopAdvertising();
@@ -389,7 +385,7 @@ const handleDiscoveredDevice = async (device) => {
                         return;
                     }
                     if (characteristic?.value) {
-                        handleIncomingTransaction(characteristic.value);
+                        handleIncomingTransaction(characteristic.value, device.id);
                     }
                 }
             );
@@ -427,9 +423,11 @@ const disconnectAllPeers = async () => {
  *
  * @param {string} base64Data - Base64-encoded transaction payload
  */
-const handleIncomingTransaction = async (base64Data) => {
+const handleIncomingTransaction = async (base64Data, source) => {
     try {
-        const rawData = Buffer.from(base64Data, 'base64').toString('utf8');
+        const bytes = frameReceiver.accept(Buffer.from(base64Data, 'base64'), source);
+        if (!bytes) return;
+        const rawData = Buffer.from(bytes).toString('utf8');
         const payload = JSON.parse(rawData);
 
         // 1. Type check
@@ -438,33 +436,17 @@ const handleIncomingTransaction = async (base64Data) => {
         }
 
         // 2. Version check
-        if (payload.version > PAYLOAD_VERSION) {
-            console.warn('[P2P] Received newer payload version:', payload.version);
-        }
+        if (payload.version !== PAYLOAD_VERSION) return;
 
         const tx = payload.transaction;
-        if (!tx || !tx.transaction_id) {
-            console.warn('[P2P] Malformed transaction, dropping');
-            return;
-        }
-
-        // 3. Relevance check
-        if (tx.receiver_id !== currentUserId && tx.sender_id !== currentUserId) {
-            // Not ours, but relay to extend mesh range
-            if (payload.relay_ttl > 0) {
-                payload.relay_ttl -= 1;
-                const relayPayload = JSON.stringify(payload);
-                for (const [, peerInfo] of connectedPeers.entries()) {
-                    try {
-                        await broadcastToDevice(peerInfo, relayPayload);
-                        stats.txRelayed += 1;
-                    } catch (e) {
-                        // Silently fail on relay
-                    }
-                }
-            }
-            return;
-        }
+        const owner = currentUserId;
+        if (!owner || !tx || tx.receiver_id !== owner || tx.sender_id === owner ||
+            typeof tx.sender_id !== 'string' || typeof tx.transaction_id !== 'string' ||
+            typeof tx.token_id !== 'string' || typeof tx.signature !== 'string' ||
+            !/^[A-Za-z0-9+/]{80,120}={0,2}$/.test(tx.signature) ||
+            !Number.isFinite(tx.amount) || tx.amount <= 0 || tx.amount >= 1e10 ||
+            Number(tx.amount.toFixed(2)) !== tx.amount ||
+            !Number.isFinite(Date.parse(tx.timestamp))) return;
 
         // 4. Deduplication
         const existingTxs = await getTransactions();
@@ -484,19 +466,10 @@ const handleIncomingTransaction = async (base64Data) => {
             status: 'pending_p2p',
         };
 
-        await saveTransaction(enrichedTx);
+        await saveTransaction(enrichedTx, owner);
         console.log('[P2P] Saved incoming tx:', tx.transaction_id.slice(0, 8));
 
-        // 6. Credit balance & notify if receiver
-        if (tx.receiver_id === currentUserId) {
-            await creditPendingBalance(tx.amount);
-            await showPaymentNotification({
-                senderId: tx.sender_id,
-                amount: tx.amount,
-                transactionId: tx.transaction_id,
-            });
-        }
-
+        // The receipt stays unverified until the server confirms settlement.
         stats.messagesReceived += 1;
         stats.lastReceived = new Date().toISOString();
         await persistStats();
@@ -605,25 +578,7 @@ const requestBluetoothPermissions = async () => {
 
 // ─── Utilities ────────────────────────────────────────────────────────
 
-/**
- * Split large payloads into chunks for BLE writing.
- * BLE characteristic writes are typically limited to 512 bytes.
- */
-const chunkPayload = (payload) => {
-    const payloadSize = Buffer.byteLength(payload, 'utf8');
-    if (payloadSize <= MAX_TX_PAYLOAD_SIZE) {
-        return [payload];
-    }
-
-    const chunks = [];
-    let offset = 0;
-    while (offset < payloadSize) {
-        const size = Math.min(MAX_TX_PAYLOAD_SIZE, payloadSize - offset);
-        chunks.push(payload.slice(offset, offset + size));
-        offset += size;
-    }
-    return chunks;
-};
+const chunkPayload = payload => encodeFrames(Buffer.from(payload, 'utf8'), generateUUID().slice(0, 8));
 
 const notifySubscribedPeers = async (payload) => {
     if (!blePeripheral || typeof blePeripheral.sendNotificationToDevices !== 'function') {
@@ -631,11 +586,10 @@ const notifySubscribedPeers = async (payload) => {
     }
 
     try {
-        const data = Array.from(Buffer.from(payload, 'utf8')).map((value) =>
-            value > 127 ? value - 256 : value
-        );
-
-        blePeripheral.sendNotificationToDevices(P2P_SERVICE_UUID, TX_CHARACTERISTIC_UUID, data);
+        for (const frame of chunkPayload(payload)) {
+            const data = Array.from(frame, value => value > 127 ? value - 256 : value);
+            await blePeripheral.sendNotificationToDevices(P2P_SERVICE_UUID, TX_CHARACTERISTIC_UUID, data);
+        }
         return connectedPeers.size;
     } catch (error) {
         console.warn('[P2P] Peripheral notify failed:', error?.message);

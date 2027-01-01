@@ -224,3 +224,32 @@ class TestRecoveryFlow:
         resp = client.get("/api/v1/pending-recoveries", headers=g_header)
         assert resp.status_code == 200
         assert len(resp.json()["pending"]) == 1
+
+
+
+def test_guardian_recovery_restores_access_and_revokes_old_session(client, registered_user, merchant_user, auth_header, merchant_header):
+    assert client.post("/api/v1/register-guardians", headers=auth_header, json={
+        "guardian_ids": [merchant_user["user_id"]],
+    }).status_code == 200
+    payload = {"user_id": registered_user["user_id"]}
+    first = client.post("/api/v1/initiate-recovery", json=payload).json()
+    second = client.post("/api/v1/initiate-recovery", json=payload).json()
+    request_path = f"/api/v1/recovery/{first['recovery_id']}"
+    assert client.get(request_path).json()["status"] == "pending"
+    approve = client.post("/api/v1/approve-recovery", headers=merchant_header, json={
+        "recovery_id": first["recovery_id"],
+    })
+    assert approve.json()["status"] == "approved"
+    complete = {
+        "recovery_id": first["recovery_id"],
+        "claim_code": first["claim_code"],
+        "password": "changed password",
+    }
+    assert client.post("/api/v1/complete-recovery", json={**complete, "claim_code": second["claim_code"]}).status_code == 400
+    response = client.post("/api/v1/complete-recovery", json=complete)
+    assert response.status_code == 200, response.text
+    fresh = {"Authorization": "Bearer " + response.json()["access_token"]}
+    assert client.get("/api/v1/auth/profile", headers=fresh).status_code == 200
+    assert client.get("/api/v1/auth/profile", headers=auth_header).status_code == 401
+    assert client.post("/api/v1/complete-recovery", json=complete).status_code == 400
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": registered_user["refresh_token"]}).status_code == 401

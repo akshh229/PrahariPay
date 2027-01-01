@@ -1,0 +1,11 @@
+
+> dashboard@0.1.0 lint
+> eslint
+
+
+E:\PrahariPay\PrahariPay\dashboard\app\layout.tsx
+  20:9  warning  Custom fonts not added in `pages/_document.js` will only load for a single page. This is discouraged. See: https://nextjs.org/docs/messages/no-page-custom-font  @next/next/no-page-custom-font
+  24:9  warning  Custom fonts not added in `pages/_document.js` will only load for a single page. This is discouraged. See: https://nextjs.org/docs/messages/no-page-custom-font  @next/next/no-page-custom-font
+
+✖ 2 problems (0 errors, 2 warnings)
+

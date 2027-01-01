@@ -27,8 +27,14 @@ class GuardianListResponse(BaseModel):
 
 
 class RecoveryInitiate(BaseModel):
-    user_id: str
-    new_public_key: Optional[str] = None
+    user_id: str = Field(min_length=1, max_length=120)
+    new_public_key: Optional[str] = Field(default=None, max_length=1024)
+
+
+class RecoveryComplete(BaseModel):
+    recovery_id: str = Field(min_length=1, max_length=64)
+    claim_code: str = Field(min_length=32, max_length=128)
+    password: str = Field(min_length=8, max_length=72)
 
 
 class RecoveryApproveRequest(BaseModel):
@@ -43,3 +49,8 @@ class RecoveryStatus(BaseModel):
     required_approvals: int
     created_at: datetime
     expires_at: Optional[datetime] = None
+
+
+
+class RecoveryStarted(RecoveryStatus):
+    claim_code: str

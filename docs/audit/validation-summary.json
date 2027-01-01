@@ -1,0 +1,52 @@
+{
+  "audit_date": "2027-01-01",
+  "repository_head": "3a4ba19",
+  "scope": "Working tree including existing uncommitted work",
+  "backend_tests": {
+    "command": ".venv312/Scripts/python.exe -m pytest tests -q --disable-warnings",
+    "working_directory": "backend",
+    "database": "Temporary SQLite selected through DATABASE_URL; DEMO_SEED_ENABLED=false",
+    "passed": 102,
+    "failed": 6,
+    "warnings": 4,
+    "duration_seconds": 57.37,
+    "failures": [
+      "tests/test_ppay.py::TestPpayId::test_set_ppay_id_success",
+      "tests/test_ppay.py::TestPpayId::test_set_ppay_id_invalid_format",
+      "tests/test_ppay.py::TestPpayId::test_set_ppay_id_duplicate_case_insensitive",
+      "tests/test_ppay.py::TestPpayId::test_resolve_ppay_id_success",
+      "tests/test_ppay.py::TestPpayTransfer::test_transfer_via_ppay_creates_transaction",
+      "tests/test_spend_analyzer.py::TestSpendAnalyzer::test_compute_confidence_score_excellent_band"
+    ]
+  },
+  "dashboard_typescript": {
+    "command": "node_modules/.bin/tsc.cmd --noEmit --incremental false",
+    "exit_code": 0
+  },
+  "mobile_expo_compatibility": {
+    "command": "node_modules/.bin/expo.cmd install --check",
+    "exit_code": 1,
+    "mismatches": {
+      "expo": {"installed": "54.0.33", "expected": "~54.0.37"},
+      "expo-constants": {"installed": "18.0.13", "expected": "~18.0.14"},
+      "expo-crypto": {"installed": "15.0.8", "expected": "~15.0.9"},
+      "expo-dev-client": {"installed": "6.0.20", "expected": "~6.0.21"},
+      "expo-notifications": {"installed": "0.32.16", "expected": "~0.32.17"}
+    }
+  },
+  "backend_dependency_audit": {
+    "command": "uv tool run pip-audit --path backend/.venv312/Lib/site-packages --format json --output docs/audit/backend-pip-audit.json",
+    "exit_code": 1,
+    "affected_packages": 4,
+    "reported_advisory_entries": 9,
+    "unique_advisory_ids": 7,
+    "note": "Installed local virtual environment, not a verified production deployment. Two advisory IDs are duplicated in the tool output."
+  },
+  "limitations": [
+    "No native Android/iOS build or physical two-device BLE exercise",
+    "No production API requests or database mutations",
+    "No load test or production PostgreSQL migration exercise",
+    "UI reviewed from source and a 21st.dev code check; no full browser accessibility audit",
+    "Mobile service probes replace native/storage adapters and do not validate Hermes or radio behavior"
+  ]
+}

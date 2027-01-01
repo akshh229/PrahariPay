@@ -1,156 +1,92 @@
-"""
-Tests for Sync API — transaction submission and AI reconciliation.
-"""
+"""Payment invariants exercised through the HTTP API."""
 
-import uuid
+from uuid import uuid4
 
-import pytest
-
+from app.core.security import sign_data
 from app.core.time import utcnow
+from app.db.models import TransactionRecord, UsedToken, User
+from app.models.transaction import Transaction
+from app.services.settlement import payment_signature_payload
 
 
-def make_transaction(**overrides):
-    """Helper to build a valid transaction payload."""
-    defaults = {
-        "transaction_id": str(uuid.uuid4()),
-        "sender_id": "user_001",
-        "receiver_id": "merchant_001",
-        "merchant_id": "merchant_001",
-        "invoice_id": "INV-001",
-        "amount": 500.0,
-        "timestamp": utcnow().isoformat(),
-        "token_id": str(uuid.uuid4()),
-        "signature": "simulated_sig_" + str(int(utcnow().timestamp())),
+def signed_payment(sender, receiver, private_key, **changes):
+    values = {
+        "transaction_id": uuid4(),
+        "sender_id": sender.id,
+        "receiver_id": receiver,
+        "merchant_id": receiver,
+        "amount": "12.35",
+        "timestamp": utcnow(),
+        "token_id": uuid4(),
+        "signature": "pending",
         "propagated_to_peers": 1,
-        "synced": False,
     }
-    defaults.update(overrides)
-    return defaults
+    values.update(changes)
+    tx = Transaction(**values)
+    tx.signature = sign_data(private_key, payment_signature_payload(tx))
+    return tx.model_dump(mode="json")
 
 
-def make_authenticated_transaction(sender_id: str, merchant_id: str = "merchant_001", **overrides):
-    """Build a transaction owned by the authenticated sender."""
-    return make_transaction(
-        sender_id=sender_id,
-        receiver_id=merchant_id,
-        merchant_id=merchant_id,
-        **overrides,
-    )
+def test_receiver_can_submit_signed_receipt_once(client, funded_sender, merchant_user, merchant_header, db_session):
+    sender, key = funded_sender
+    receiver = merchant_user["user_id"]
+    tx = signed_payment(sender, receiver, key)
+    for _ in range(2):
+        response = client.post("/api/v1/sync", json=[tx], headers=merchant_header)
+        assert response.status_code == 200, response.text
+        assert response.json()["results"][0]["synced"]
+    db_session.refresh(sender)
+    assert sender.balance == 19_987.65
+    assert db_session.get(User, receiver).balance == 12.35
+    assert db_session.query(UsedToken).count() == 1
 
 
-class TestSync:
-    def test_sync_single_transaction(self, client, registered_user, auth_header):
-        tx = make_authenticated_transaction(registered_user["user_id"])
-        resp = client.post("/api/v1/sync", json=[tx], headers=auth_header)
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["status"] == "synced"
-        assert len(data["results"]) == 1
-        result = data["results"][0]
-        assert "risk_score" in result
-        assert "classification" in result
-        assert result["synced"] is True
+def test_invalid_signature_leaves_ledger_unmodified(client, funded_sender, merchant_user, auth_header, db_session):
+    sender, key = funded_sender
+    tx = signed_payment(sender, merchant_user["user_id"], key)
+    tx["signature"] = "invalid"
+    response = client.post("/api/v1/sync", json=[tx], headers=auth_header)
+    assert response.status_code == 422
+    assert db_session.query(TransactionRecord).count() == 0
 
-    def test_sync_multiple_transactions(self, client, registered_user, auth_header):
-        txs = [
-            make_authenticated_transaction(registered_user["user_id"])
-            for _ in range(3)
-        ]
-        resp = client.post("/api/v1/sync", json=txs, headers=auth_header)
-        assert resp.status_code == 200
-        assert len(resp.json()["results"]) == 3
 
-    def test_sync_high_amount_flagged(self, client, registered_user, auth_header):
-        tx = make_authenticated_transaction(
-            registered_user["user_id"],
-            amount=10000.0,
-        )
-        resp = client.post("/api/v1/sync", json=[tx], headers=auth_header)
-        result = resp.json()["results"][0]
-        assert result["risk_score"] > 0
-        assert "HIGH_AMOUNT" in result["risk_flags"]
+def test_batch_rolls_back_on_duplicate_token(client, funded_sender, merchant_user, auth_header, db_session):
+    sender, key = funded_sender
+    token = uuid4()
+    transactions = [signed_payment(sender, merchant_user["user_id"], key, token_id=token) for _ in range(2)]
+    response = client.post("/api/v1/sync", json=transactions, headers=auth_header)
+    assert response.status_code == 409
+    db_session.refresh(sender)
+    assert sender.balance == 20_000
+    assert db_session.query(TransactionRecord).count() == db_session.query(UsedToken).count() == 0
 
-    def test_sync_duplicate_token_flagged(self, client, registered_user, auth_header):
-        token = str(uuid.uuid4())
-        tx1 = make_authenticated_transaction(registered_user["user_id"], token_id=token)
-        tx2 = make_authenticated_transaction(registered_user["user_id"], token_id=token)
 
-        # First sync
-        client.post("/api/v1/sync", json=[tx1], headers=auth_header)
+def test_online_payment_validates_funds_precision_and_retry(client, funded_sender, merchant_user, auth_header, db_session):
+    sender, _ = funded_sender
+    payment = {
+        "transaction_id": str(uuid4()), "receiver_id": merchant_user["user_id"], "amount": "20000.01",
+    }
+    assert client.post("/api/v1/payments", json=payment, headers=auth_header).status_code == 409
+    for invalid in ("Infinity", "0.001", "-10"):
+        response = client.post("/api/v1/payments", json={**payment, "amount": invalid}, headers=auth_header)
+        assert response.status_code == 422
+    payment["amount"] = "100.99"
+    for _ in range(2):
+        response = client.post("/api/v1/payments", json=payment, headers=auth_header)
+        assert response.status_code == 200, response.text
+        assert response.json()["balance"] == 19_899.01
+    assert client.post("/api/v1/payments", json={**payment, "amount": "200"}, headers=auth_header).status_code == 409
+    db_session.refresh(sender)
+    assert sender.balance == 19_899.01
+    assert db_session.query(TransactionRecord).count() == 1
 
-        # Second sync with same token
-        resp = client.post("/api/v1/sync", json=[tx2], headers=auth_header)
-        result = resp.json()["results"][0]
-        assert "DUPLICATE_TOKEN" in result["risk_flags"]
-        assert result["risk_score"] >= 0.5
 
-    def test_sync_duplicate_transaction_id_is_idempotent(self, client, registered_user, auth_header):
-        tx_id = str(uuid.uuid4())
-        tx = make_authenticated_transaction(
-            registered_user["user_id"],
-            transaction_id=tx_id,
-        )
-
-        first = client.post("/api/v1/sync", json=[tx], headers=auth_header)
-        assert first.status_code == 200
-
-        second = client.post("/api/v1/sync", json=[tx], headers=auth_header)
-        assert second.status_code == 200
-        second_result = second.json()["results"][0]
-        assert second_result["transaction_id"] == tx_id
-        assert second_result["synced"] is True
-
-    def test_sync_valid_low_amount(self, client, registered_user, auth_header):
-        tx = make_authenticated_transaction(
-            registered_user["user_id"],
-            amount=100.0,
-            propagated_to_peers=3,
-        )
-        resp = client.post("/api/v1/sync", json=[tx], headers=auth_header)
-        result = resp.json()["results"][0]
-        assert result["classification"] == "Valid"
-
-    def test_sync_empty_list(self, client, auth_header):
-        resp = client.post("/api/v1/sync", json=[], headers=auth_header)
-        assert resp.status_code == 200
-        assert resp.json()["results"] == []
-
-    def test_synced_tx_appears_in_ledger(self, client, registered_user, auth_header, merchant_user):
-        tx = make_authenticated_transaction(
-            registered_user["user_id"],
-            merchant_id=merchant_user["user_id"],
-        )
-        client.post("/api/v1/sync", json=[tx], headers=auth_header)
-
-        resp = client.get(
-            f"/api/v1/ledger/{registered_user['user_id']}",
-            headers=auth_header,
-        )
-        assert resp.status_code == 200
-        txs = resp.json()["transactions"]
-        assert len(txs) >= 1
-        assert txs[0]["transaction_id"] == tx["transaction_id"]
-
-    def test_synced_tx_appears_in_merchant(self, client, registered_user, auth_header, merchant_user):
-        tx = make_authenticated_transaction(
-            registered_user["user_id"],
-            merchant_id=merchant_user["user_id"],
-        )
-        client.post("/api/v1/sync", json=[tx], headers=auth_header)
-
-        resp = client.get(
-            f"/api/v1/merchant/{merchant_user['user_id']}/transactions"
-        )
-        assert resp.status_code == 200
-        txs = resp.json()["transactions"]
-        assert len(txs) >= 1
-
-    def test_sync_requires_auth(self, client):
-        tx = make_transaction()
-        resp = client.post("/api/v1/sync", json=[tx])
-        assert resp.status_code in (401, 403)
-
-    def test_sync_rejects_sender_mismatch(self, client, auth_header):
-        tx = make_transaction(sender_id="someone_else")
-        resp = client.post("/api/v1/sync", json=[tx], headers=auth_header)
-        assert resp.status_code == 403
+def test_merchant_history_requires_owner(client, funded_sender, merchant_user, merchant_header, auth_header):
+    sender, key = funded_sender
+    merchant = merchant_user["user_id"]
+    tx = signed_payment(sender, merchant, key)
+    assert client.post("/api/v1/sync", json=[tx], headers=auth_header).status_code == 200
+    path = f"/api/v1/merchant/{merchant}/transactions"
+    assert client.get(path).status_code in (401, 403)
+    assert client.get(path, headers=auth_header).status_code == 403
+    assert client.get(path, headers=merchant_header).json()["transactions"][0]["transaction_id"] == tx["transaction_id"]

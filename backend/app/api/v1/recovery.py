@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
+from app.core.security import create_access_token, create_refresh_token
+from app.models.auth import TokenResponse
 from app.db.database import get_db
 from app.db.models import User
 from app.models.guardian import (
@@ -16,9 +18,12 @@ from app.models.guardian import (
     RecoveryApproveRequest,
     RecoveryInitiate,
     RecoveryStatus,
+    RecoveryStarted,
+    RecoveryComplete,
 )
 from app.services.guardian_service import (
     approve_recovery,
+    complete_recovery,
     get_guardians,
     get_pending_recoveries_for_guardian,
     get_recovery_status,
@@ -77,18 +82,19 @@ async def list_guardians(
     )
 
 
-@router.post("/initiate-recovery", response_model=RecoveryStatus)
+@router.post("/initiate-recovery", response_model=RecoveryStarted)
 async def initiate_recovery_endpoint(
     body: RecoveryInitiate,
     db: Session = Depends(get_db),
 ):
     """Initiate a wallet recovery for a user. No auth needed (user lost access)."""
     try:
-        request = initiate_recovery(db, body.user_id, body.new_public_key)
+        request, claim_code = initiate_recovery(db, body.user_id, body.new_public_key)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    return RecoveryStatus(
+    return RecoveryStarted(
+        claim_code=claim_code,
         recovery_id=request.id,
         user_id=request.user_id,
         status=request.status,
@@ -165,3 +171,20 @@ async def pending_recoveries(
             for r in requests
         ],
     }
+
+
+
+@router.post("/complete-recovery", response_model=TokenResponse)
+async def finish_recovery(body: RecoveryComplete, db: Session = Depends(get_db)):
+    try:
+        user = complete_recovery(db, body.recovery_id, body.claim_code, body.password)
+    except ValueError as error:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    session = {"sub": user.id, "ver": user.auth_version}
+    return TokenResponse(
+        access_token=create_access_token(session),
+        refresh_token=create_refresh_token(session),
+        user_id=user.id,
+        username=user.username,
+    )

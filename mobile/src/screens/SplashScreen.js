@@ -1,19 +1,28 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import colors from '../theme/colors';
 
 export default function SplashScreen({ navigation }) {
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
-        Animated.timing(fadeAnim, {
+        let active = true;
+        const intro = Animated.timing(fadeAnim, {
             toValue: 1,
             duration: 1500,
             useNativeDriver: true,
-        }).start(() => {
-            setTimeout(() => navigation.replace('Login'), 500);
         });
-    }, []);
+        intro.start(async ({ finished }) => {
+            if (!finished) return;
+            const session = Object.fromEntries(await AsyncStorage.multiGet(['user_id', 'refresh_token']).catch(() => []));
+            if (active) navigation.replace(session.user_id && session.refresh_token ? 'Main' : 'Login');
+        });
+        return () => {
+            active = false;
+            intro.stop();
+        };
+    }, [fadeAnim, navigation]);
 
     return (
         <View style={styles.container}>

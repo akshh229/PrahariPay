@@ -8,7 +8,7 @@ import AnimatedPressable from '../components/AnimatedPressable';
 import colors from '../theme/colors';
 
 export default function DashboardScreen({ navigation }) {
-    const [balance, setBalance] = useState(10000);
+    const [balance, setBalance] = useState(0);
     const [offline, setOffline] = useState(false);
     const [pendingCount, setPendingCount] = useState(0);
     const [transactionCount, setTransactionCount] = useState(0);
@@ -53,7 +53,7 @@ export default function DashboardScreen({ navigation }) {
             <View style={styles.header}>
                 <View>
                     <Text style={styles.greeting}>PrahariPay Wallet</Text>
-                    <Text style={styles.subtitle}>Secure offline-first payments</Text>
+                    <Text style={styles.subtitle}>Payments and activity</Text>
                 </View>
                 <View style={styles.modeRow}>
                     <Text style={styles.modeLabel}>{offline ? 'Offline' : 'Online'}</Text>
@@ -69,7 +69,7 @@ export default function DashboardScreen({ navigation }) {
             <View style={styles.balanceCard}>
                 <Text style={styles.balanceLabel}>Available Balance</Text>
                 <Text style={styles.balanceAmount}>₹{balance.toLocaleString()}</Text>
-                <Text style={styles.creditLabel}>Protected offline credit: ₹2,000</Text>
+                <Text style={styles.creditLabel}>Offline receipts require server confirmation</Text>
                 <View style={styles.balanceMetaRow}>
                     <View style={styles.metaBadge}>
                         <Text style={styles.metaBadgeText}>{pendingCount} pending sync</Text>
@@ -117,11 +117,11 @@ export default function DashboardScreen({ navigation }) {
             <View style={styles.statusBar}>
                 <View style={styles.statusItem}>
                     <View style={[styles.dot, { backgroundColor: '#22c55e' }]} />
-                    <Text style={styles.statusText}>AI Guard active</Text>
+                    <Text style={styles.statusText}>Risk review</Text>
                 </View>
                 <View style={styles.statusItem}>
                     <View style={[styles.dot, { backgroundColor: offline ? '#f59e0b' : '#22c55e' }]} />
-                    <Text style={styles.statusText}>{offline ? 'Offline mode on' : 'Network synced'}</Text>
+                    <Text style={styles.statusText}>{offline ? 'Offline mode on' : 'Online mode'}</Text>
                 </View>
                 <View style={styles.statusItem}>
                     <View style={[styles.dot, { backgroundColor: p2pStatus.active ? '#3b82f6' : '#9ca3af' }]} />

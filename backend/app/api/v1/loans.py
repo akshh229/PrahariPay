@@ -1,3 +1,5 @@
+from secrets import compare_digest
+
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
@@ -121,7 +123,8 @@ async def apna_rashi_callback(
     db: Session = Depends(get_db),
     partner_token: str | None = Header(default=None, alias="x-partner-token"),
 ):
-    if partner_token != settings.APNA_RASHI_CALLBACK_TOKEN:
+    configured = settings.APNA_RASHI_CALLBACK_TOKEN
+    if not configured or not partner_token or not compare_digest(partner_token.encode(), configured.encode()):
         raise HTTPException(status_code=401, detail="Invalid partner token")
 
     row = (
@@ -135,10 +138,19 @@ async def apna_rashi_callback(
     if row is None:
         raise HTTPException(status_code=404, detail="Loan application not found")
 
-    row.status = body.status
-    row.updated_at = utcnow()
-    db.commit()
-    db.refresh(row)
+    if row.status != body.status:
+        changed = db.query(LoanApplication).filter(
+            LoanApplication.id == row.id,
+            LoanApplication.status == "PENDING_BANK",
+        ).update({"status": body.status, "updated_at": utcnow()})
+        if not changed:
+            db.rollback()
+            db.refresh(row)
+            if row.status != body.status:
+                raise HTTPException(status_code=409, detail="Loan decision is final")
+        else:
+            db.commit()
+            db.refresh(row)
 
     return ApnaRashiLoanApplicationResponse(
         application_id=row.id,

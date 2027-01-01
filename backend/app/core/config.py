@@ -5,8 +5,14 @@ Central settings for the application.
 
 import os
 from pathlib import Path
+from secrets import token_urlsafe
+
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+
+load_dotenv(BASE_DIR / '.env')
 
 
 class Settings:
@@ -15,12 +21,17 @@ class Settings:
     API_V1_PREFIX: str = "/api/v1"
 
     # JWT
-    SECRET_KEY: str = os.getenv(
-        "SECRET_KEY", "praharipay-dev-secret-key-change-in-production"
-    )
+    ENVIRONMENT: str = os.getenv("APP_ENV", "development").lower()
+    supplied_secret = os.getenv("SECRET_KEY", "")
+    SECRET_KEY: str = supplied_secret if len(supplied_secret) >= 32 and "change-in-production" not in supplied_secret else token_urlsafe(48)
+    CORS_ORIGINS: list[str] = [
+        origin.strip()
+        for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:3100").split(",")
+        if origin.strip()
+    ]
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '60'))
+    REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv('REFRESH_TOKEN_EXPIRE_DAYS', '7'))
 
     # Database
     DATABASE_URL: str = os.getenv(
@@ -43,12 +54,19 @@ class Settings:
     MAX_GOSSIP_HOPS: int = 5
 
     # Demo data (development)
-    DEMO_SEED_ENABLED: bool = os.getenv("DEMO_SEED_ENABLED", "true").lower() == "true"
+    DEMO_SEED_ENABLED: bool = os.getenv("DEMO_SEED_ENABLED", "false").lower() == "true"
 
-    # Partner callback auth (development default)
-    APNA_RASHI_CALLBACK_TOKEN: str = os.getenv(
-        "APNA_RASHI_CALLBACK_TOKEN", "apna-rashi-dev-token"
-    )
+    APNA_RASHI_CALLBACK_TOKEN: str | None = os.getenv("APNA_RASHI_CALLBACK_TOKEN")
+    if APNA_RASHI_CALLBACK_TOKEN == "apna-rashi-dev-token":
+        APNA_RASHI_CALLBACK_TOKEN = None
+
+    def validate(self):
+        if self.ENVIRONMENT == "production":
+            if not self.supplied_secret or self.supplied_secret != self.SECRET_KEY:
+                raise RuntimeError("Set a production SECRET_KEY of at least 32 characters")
+            if self.DEMO_SEED_ENABLED or "*" in self.CORS_ORIGINS:
+                raise RuntimeError("Disable demo seeding and configure explicit production origins")
 
 
 settings = Settings()
+settings.validate()

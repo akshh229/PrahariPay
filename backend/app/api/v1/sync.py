@@ -1,65 +1,74 @@
-"""
-PrahariPay Sync API
-Receives offline transactions from mobile clients, runs AI reconciliation.
+"""Settle authenticated online payments and signed offline receipts."""
 
-SECURITY: JWT auth is now required. Unauthenticated sync is rejected.
-After successful sync the event_bus notifies SSE listeners on the dashboard.
-"""
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
 from app.db.database import get_db
-from app.db.models import User
-from app.models.transaction import Transaction
+from app.db.models import TransactionRecord, User
+from app.models.transaction import OnlinePayment, Transaction
 from app.services.event_bus import publish
-from app.services.reconciliation import reconcile_transaction
+from app.services.settlement import SettlementError, reconcile_transaction, result_for, settle_online
 
 router = APIRouter()
 
 
+async def publish_payment(record: TransactionRecord):
+    payload = {
+        **result_for(record),
+        "amount": record.amount,
+        "sender_id": record.sender_id,
+        "receiver_id": record.receiver_id,
+        "timestamp": record.timestamp.isoformat() + "Z",
+    }
+    for user_id in {record.sender_id, record.receiver_id}:
+        await publish(user_id, "new_transaction", payload)
+
+
 @router.post("/sync")
 async def sync_transactions(
-    transactions: list[Transaction],
+    transactions: Annotated[list[Transaction], Body(max_length=100)],
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),  # SECURITY: now required
+    current_user: User = Depends(get_current_user),
 ):
-    """
-    Sync a batch of offline transactions.
-    Each transaction is scored by the AI reconciliation engine,
-    stored in the database, and the token is marked as used.
+    if any(current_user.id not in (tx.sender_id, tx.receiver_id) for tx in transactions):
+        raise HTTPException(status_code=403, detail="Only payment participants can sync")
 
-    SECURITY FIX: requires valid JWT — anonymous sync rejected (was a
-    critical vulnerability allowing arbitrary transaction injection).
+    try:
+        settled = [reconcile_transaction(tx, db) for tx in transactions]
+        db.commit()
+    except SettlementError as error:
+        db.rollback()
+        raise HTTPException(error.status_code, str(error)) from error
+    except (IntegrityError, OperationalError) as error:
+        db.rollback()
+        raise HTTPException(409, "Payment conflict. Retry with the same reference.") from error
 
-    SECURITY FIX: sender_id in each transaction must match the authenticated
-    user to prevent one user from submiting transactions on behalf of another.
-    """
-    results = []
-    for tx in transactions:
-        # Ownership check: sender must be the authenticated user
-        if tx.sender_id != current_user.id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Transaction {tx.transaction_id}: sender_id does not match your account",
-            )
+    for record, created in settled:
+        if created:
+            await publish_payment(record)
+    return {"status": "synced", "results": [result_for(record) for record, _ in settled]}
 
-        analysis = reconcile_transaction(tx, db)
-        results.append(analysis)
 
-        # Notify dashboard SSE listeners for both parties
-        event_payload = {
-            "transaction_id": tx.transaction_id,
-            "amount": tx.amount,
-            "sender_id": tx.sender_id,
-            "receiver_id": tx.receiver_id,
-            "timestamp": tx.timestamp.isoformat(),
-            "risk_score": analysis.get("risk_score"),
-            "classification": analysis.get("classification"),
-        }
-        await publish(tx.sender_id, "new_transaction", event_payload)
-        if tx.receiver_id and tx.receiver_id != tx.sender_id:
-            await publish(tx.receiver_id, "new_transaction", event_payload)
+@router.post("/payments")
+async def create_payment(
+    payment: OnlinePayment,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        record, created = settle_online(payment, current_user.id, db)
+        db.commit()
+    except SettlementError as error:
+        db.rollback()
+        raise HTTPException(error.status_code, str(error)) from error
+    except (IntegrityError, OperationalError) as error:
+        db.rollback()
+        raise HTTPException(409, "Payment conflict. Retry with the same reference.") from error
 
-    return {"status": "synced", "results": results}
+    if created:
+        await publish_payment(record)
+    return {**result_for(record), "balance": current_user.balance}

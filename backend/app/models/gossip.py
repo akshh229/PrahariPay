@@ -4,15 +4,15 @@ Pydantic schemas for gossip protocol.
 
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class GossipPayload(BaseModel):
-    message_id: str
-    transaction_id: str
-    source_peer_id: str
-    payload: str  # JSON-serialized transaction data
-    hops: int = 0
+    message_id: str = Field(min_length=1, max_length=120)
+    transaction_id: str = Field(min_length=1, max_length=120)
+    source_peer_id: str = Field(min_length=1, max_length=120)
+    payload: str = Field(max_length=4096)
+    hops: int = Field(default=0, ge=0)
 
 
 class GossipResponse(BaseModel):

@@ -18,3 +18,15 @@ out/
 backend/import.log
 backend/test_praharipay.db
 test_praharipay.db
+
+
+# Local settings, databases, and runtime output
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+*.log
+.venv*/
+.gradle/

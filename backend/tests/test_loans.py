@@ -99,7 +99,11 @@ def test_list_loan_applications_returns_latest_first(client, merchant_header):
     assert body["applications"][1]["application_id"] == first.json()["application_id"]
 
 
-def test_apnarashi_callback_updates_status(client, merchant_header):
+def test_apnarashi_callback_updates_status(client, merchant_header, monkeypatch):
+    from app.core.config import settings
+
+    partner_token = 'isolated-test-callback-token'
+    monkeypatch.setattr(settings, 'APNA_RASHI_CALLBACK_TOKEN', partner_token)
     created = client.post(
         "/api/v1/loans/apply-apnarashi",
         json={
@@ -118,7 +122,7 @@ def test_apnarashi_callback_updates_status(client, merchant_header):
             "application_id": app_id,
             "status": "APPROVED",
         },
-        headers={"x-partner-token": "apna-rashi-dev-token"},
+        headers={"x-partner-token": partner_token},
     )
     assert updated.status_code == 200
     body = updated.json()

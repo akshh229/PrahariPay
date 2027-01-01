@@ -1,8 +1,10 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.models.money import PaymentAmount
 
 
 class Transaction(BaseModel):
@@ -13,12 +15,27 @@ class Transaction(BaseModel):
     receiver_id: str
     merchant_id: Optional[str] = None
     invoice_id: Optional[str] = None
-    amount: float = Field(..., gt=0)
+    amount: PaymentAmount
     timestamp: datetime
     token_id: UUID
-    signature: str
-    propagated_to_peers: int = 0
+    signature: str = Field(min_length=1, max_length=1024)
+    propagated_to_peers: int = Field(0, ge=0, le=10_000)
     synced: bool = False
+
+
+    @field_validator("timestamp")
+    @classmethod
+    def utc_timestamp(cls, timestamp: datetime) -> datetime:
+        if timestamp.tzinfo:
+            return timestamp.astimezone(UTC).replace(tzinfo=None)
+        return timestamp
+
+
+class OnlinePayment(BaseModel):
+    transaction_id: UUID
+    receiver_id: str = Field(min_length=1, max_length=120)
+    amount: PaymentAmount
+    invoice_id: str | None = Field(default=None, max_length=120)
 
 
 class TransactionResult(BaseModel):

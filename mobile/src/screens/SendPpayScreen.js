@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useRef, useEffect } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -19,11 +19,9 @@ import * as Haptics from 'expo-haptics';
 import AnimatedScreen from '../components/AnimatedScreen';
 import AnimatedPressable from '../components/AnimatedPressable';
 import { resolvePpayId, getPpayErrorMessage } from '../services/ppayService';
-import { saveTransaction, getBalance, setBalance, isOfflineMode } from '../services/ledgerService';
-import { broadcastTransaction } from '../services/gossip';
-import { broadcastTransaction as broadcastP2P, getP2PDeliveryReadiness } from '../services/p2pService';
+import { isOfflineMode } from '../services/ledgerService';
+import { submitOnlinePayment } from '../services/paymentService';
 import { generateUUID } from '../utils/uuid';
-import { signTransaction } from '../services/crypto';
 import colors from '../theme/colors';
 
 export default function SendPpayScreen({ navigation }) {
@@ -33,8 +31,6 @@ export default function SendPpayScreen({ navigation }) {
     const [resolvedUser, setResolvedUser] = useState(null);
     const [resolving, setResolving] = useState(false);
     const [sending, setSending] = useState(false);
-    const [p2pReadiness, setP2PReadiness] = useState(getP2PDeliveryReadiness());
-    
     // UI states
     const [isSuccess, setIsSuccess] = useState(false);
     const successScale = useRef(new Animated.Value(0)).current;
@@ -44,12 +40,6 @@ export default function SendPpayScreen({ navigation }) {
         return !!resolvedUser && Number.isFinite(parsedAmount) && parsedAmount > 0;
     }, [amount, resolvedUser]);
 
-    useEffect(() => {
-        const refreshReadiness = () => setP2PReadiness(getP2PDeliveryReadiness());
-        refreshReadiness();
-        const intervalId = setInterval(refreshReadiness, 2000);
-        return () => clearInterval(intervalId);
-    }, []);
 
     const normalizePpayId = (value) => {
         const clean = (value || '').trim().toLowerCase();
@@ -87,50 +77,19 @@ export default function SendPpayScreen({ navigation }) {
     const buildSignaturePayload = (tx) =>
         `${tx.transaction_id}:${tx.sender_id}:${tx.receiver_id}:${tx.amount}:${tx.timestamp}`;
 
-    const buildTransactionSignature = async (tx) => {
-        try {
-            const privateKey = await AsyncStorage.getItem('private_key');
-            if (privateKey && typeof signTransaction === 'function') {
-                const payload = buildSignaturePayload(tx);
-                const signed = await signTransaction(payload, privateKey);
-                if (signed) return signed;
-            }
-        } catch {
-            // fallback below
-        }
-        return `simulated_sig_${Date.now()}`;
-    };
-
     const handleSend = async () => {
-        if (!canSend) return;
+        if (!canSend || sending) return;
 
         const parsedAmount = Number(amount);
-        const currentBalance = await getBalance();
-        const offline = await isOfflineMode();
-        const p2pReady = getP2PDeliveryReadiness();
-
-        if (offline && !p2pReady.canDeliverNow) {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            Alert.alert(
-                'Peer not reachable offline',
-                'No nearby PrahariPay peer is connected right now. Connect both phones and wait for peer discovery before sending offline.'
-            );
-            return;
-        }
-
-        if (parsedAmount > currentBalance) {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            Alert.alert(
-                'Insufficient Balance',
-                `You need \u20B9${parsedAmount} but have \u20B9${currentBalance}`
-            );
+        if (await isOfflineMode()) {
+            Alert.alert('Connect to send', 'Turn off offline mode and connect to the server to send a payment.');
             return;
         }
 
         try {
             Keyboard.dismiss();
             setSending(true);
-            const senderId = (await AsyncStorage.getItem('user_id')) || 'user_001';
+            const senderId = (await AsyncStorage.getItem('user_id'));
             const nowIso = new Date().toISOString();
 
             const tx = {
@@ -147,30 +106,8 @@ export default function SendPpayScreen({ navigation }) {
                 synced: false,
             };
 
-            tx.signature = await buildTransactionSignature(tx);
+            await submitOnlinePayment(tx);
 
-            await setBalance(currentBalance - parsedAmount);
-            await saveTransaction(tx);
-
-            try {
-                const gossipResult = await broadcastTransaction(tx);
-                const peers = Number(gossipResult?.propagated_to_peers || gossipResult?.peers_reached || 0);
-                if (peers > 0) {
-                    tx.propagated_to_peers = peers;
-                } else {
-                    tx.propagated_to_peers = 1;
-                }
-            } catch {
-                // gossip is best-effort
-            }
-
-            try {
-                await broadcastP2P(tx);
-            } catch {
-                // P2P is best-effort
-            }
-
-            // Trigger success animation instead of alert
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             setIsSuccess(true);
             Animated.spring(successScale, {
@@ -182,7 +119,7 @@ export default function SendPpayScreen({ navigation }) {
 
         } catch (error) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert('Send failed', getPpayErrorMessage(error, 'Could not complete transfer.'));
+            Alert.alert('Send failed', getPpayErrorMessage(error, 'Payment not confirmed. Check Sync for any pending payment before trying again.'));
         } finally {
             setSending(false);
         }
@@ -236,18 +173,6 @@ export default function SendPpayScreen({ navigation }) {
                     </View>
 
                     <View style={styles.p2pStatusRow}>
-                        <View
-                            style={[
-                                styles.p2pStatusBadge,
-                                p2pReadiness.canDeliverNow ? styles.p2pReadyBadge : styles.p2pNotReadyBadge,
-                            ]}
-                        >
-                            <Text style={styles.p2pStatusText}>
-                                {p2pReadiness.canDeliverNow
-                                    ? `P2P Ready (${p2pReadiness.nearbyPeers} peer${p2pReadiness.nearbyPeers === 1 ? '' : 's'})`
-                                    : 'P2P Not Ready'}
-                            </Text>
-                        </View>
                     </View>
 
                     <View style={styles.formArea}>

@@ -4,8 +4,8 @@ from app.models.spend import SpendCategory
 from app.core.time import utcnow
 
 class TestSpendAPI:
-    def test_get_analyze(self, client, db_session):
-        user_id = "user_api_test"
+    def test_get_analyze(self, client, db_session, registered_user, auth_header):
+        user_id = registered_user['user_id']
         # Add data
         tx = TransactionRecord(
             transaction_id="tx_api",
@@ -21,7 +21,7 @@ class TestSpendAPI:
         db_session.add(tx)
         db_session.commit()
 
-        resp = client.get(f"/api/v1/spend/analyze/{user_id}")
+        resp = client.get(f"/api/v1/spend/analyze/{user_id}", headers=auth_header)
         assert resp.status_code == 200
         data = resp.json()
         assert "summary" in data
@@ -30,12 +30,12 @@ class TestSpendAPI:
         assert len(data["summary"]["breakdown"]) == 1
         assert data["summary"]["breakdown"][0]["category"] == "FOOD"
 
-    def test_get_summary_invalid_period(self, client):
-        resp = client.get("/api/v1/spend/summary/user1?period=yearly")
+    def test_get_summary_invalid_period(self, client, registered_user, auth_header):
+        resp = client.get(f"/api/v1/spend/summary/{registered_user['user_id']}?period=yearly", headers=auth_header)
         assert resp.status_code == 400
 
-    def test_get_alerts(self, client, db_session):
-        user_id = "user_alert_api"
+    def test_get_alerts(self, client, db_session, registered_user, auth_header):
+        user_id = registered_user['user_id']
         # Budget
         budget = BudgetThreshold(
             user_id=user_id,
@@ -57,21 +57,16 @@ class TestSpendAPI:
         db_session.add(tx)
         db_session.commit()
 
-        resp = client.get(f"/api/v1/spend/alerts/{user_id}")
+        resp = client.get(f"/api/v1/spend/alerts/{user_id}", headers=auth_header)
         assert resp.status_code == 200
         alerts = resp.json()
         assert len(alerts) == 1
         assert alerts[0]["type"] == "BUDGET"
 
-    def test_get_credit_score_no_auth_ok(self, client):
-        """credit-score endpoint does not require auth."""
-        resp = client.get("/api/v1/spend/credit-score/user1")
-        assert resp.status_code == 200
-
-    def test_get_credit_score_any_user_ok(self, client):
-        """credit-score endpoint is accessible for any user_id."""
-        resp = client.get("/api/v1/spend/credit-score/some_other_user")
-        assert resp.status_code == 200
+    def test_credit_score_requires_ownership(self, client, registered_user, auth_header, merchant_user):
+        path = f"/api/v1/spend/credit-score/{merchant_user['user_id']}"
+        assert client.get(path).status_code in (401, 403)
+        assert client.get(path, headers=auth_header).status_code == 403
 
     def test_get_credit_score_success(self, client, db_session, registered_user):
         user_id = registered_user["user_id"]
@@ -194,42 +189,30 @@ class TestSpendAPI:
         assert data["credit_score"]["is_insufficient_data"] is True
         assert data["credit_score"]["band"] == "Insufficient Data"
 
-    def test_seed_demo_activity_for_authenticated_user(self, client, registered_user):
-        user_id = registered_user["user_id"]
-        headers = {"Authorization": f"Bearer {registered_user['access_token']}"}
-
-        seed_resp = client.post(f"/api/v1/spend/seed-demo/{user_id}?count=12", headers=headers)
-        assert seed_resp.status_code == 200
-        body = seed_resp.json()
-        assert body["status"] == "success"
-        assert body["created_count"] == 12
-
-        summary_resp = client.get(f"/api/v1/spend/summary/{user_id}?period=monthly")
-        assert summary_resp.status_code == 200
-        summary = summary_resp.json()
-        assert summary["total_amount"] > 0
+    def test_seed_demo_is_unavailable(self, client, registered_user, auth_header):
+        path = f"/api/v1/spend/seed-demo/{registered_user['user_id']}"
+        assert client.post(path, headers=auth_header).status_code == 404
 
 
 class TestAIInsightsAPI:
     """Tests for GET /api/v1/spend/insights/{user_id}"""
 
-    def test_get_insights_empty_user(self, client):
+    def test_get_insights_empty_user(self, client, registered_user, auth_header):
         """A user with no transactions should still get a valid response (fallback insight)."""
-        resp = client.get("/api/v1/spend/insights/no_tx_user?period=monthly")
+        resp = client.get(f"/api/v1/spend/insights/{registered_user['user_id']}?period=monthly", headers=auth_header)
         assert resp.status_code == 200
         data = resp.json()
-        assert data["user_id"] == "no_tx_user"
+        assert data["user_id"] == registered_user['user_id']
         assert data["total"] >= 1
         # at least the fallback "All Clear" insight
         assert any(i["type"] == "positive" for i in data["insights"])
 
-    def test_get_insights_invalid_period(self, client):
-        resp = client.get("/api/v1/spend/insights/user1?period=yearly")
+    def test_get_insights_invalid_period(self, client, registered_user, auth_header):
+        resp = client.get(f"/api/v1/spend/insights/{registered_user['user_id']}?period=yearly", headers=auth_header)
         assert resp.status_code == 400
 
-    def test_get_insights_with_transactions(self, client, db_session):
-        """A user with transactions gets trend / spend-related insights."""
-        user_id = "insight_test_user"
+    def test_get_insights_with_transactions(self, client, db_session, registered_user, auth_header):
+        user_id = registered_user['user_id']
         now = utcnow()
         from datetime import timedelta
 
@@ -265,7 +248,7 @@ class TestAIInsightsAPI:
             ))
         db_session.commit()
 
-        resp = client.get(f"/api/v1/spend/insights/{user_id}?period=monthly")
+        resp = client.get(f"/api/v1/spend/insights/{user_id}?period=monthly", headers=auth_header)
         assert resp.status_code == 200
         data = resp.json()
         assert data["user_id"] == user_id
@@ -274,9 +257,8 @@ class TestAIInsightsAPI:
         types = {i["type"] for i in data["insights"]}
         assert len(types) >= 1
 
-    def test_insights_contain_high_risk_warning(self, client, db_session):
-        """High-risk transactions should produce an anomaly insight."""
-        user_id = "risky_insight_user"
+    def test_insights_contain_high_risk_warning(self, client, db_session, registered_user, auth_header):
+        user_id = registered_user['user_id']
         now = utcnow()
         from datetime import timedelta
 
@@ -296,7 +278,7 @@ class TestAIInsightsAPI:
             ))
         db_session.commit()
 
-        resp = client.get(f"/api/v1/spend/insights/{user_id}?period=monthly")
+        resp = client.get(f"/api/v1/spend/insights/{user_id}?period=monthly", headers=auth_header)
         assert resp.status_code == 200
         data = resp.json()
         # Should contain a high-risk anomaly
@@ -305,9 +287,8 @@ class TestAIInsightsAPI:
         assert anomalies[0]["severity"] == "high"
         assert anomalies[0]["actionable"] is True
 
-    def test_insights_response_model_fields(self, client, db_session):
-        """Check all expected fields are present in each insight."""
-        user_id = "field_check_user"
+    def test_insights_response_model_fields(self, client, db_session, registered_user, auth_header):
+        user_id = registered_user['user_id']
         now = utcnow()
         db_session.add(TransactionRecord(
             transaction_id="field_tx",
@@ -322,7 +303,7 @@ class TestAIInsightsAPI:
         ))
         db_session.commit()
 
-        resp = client.get(f"/api/v1/spend/insights/{user_id}?period=monthly")
+        resp = client.get(f"/api/v1/spend/insights/{user_id}?period=monthly", headers=auth_header)
         assert resp.status_code == 200
         data = resp.json()
         required_fields = {"id", "type", "severity", "title", "message", "icon", "actionable", "created_at"}

@@ -12,6 +12,3 @@ const normalizeApiUrl = (value?: string): string | null => {
 // of localhost so the public site still works.
 export const API_BASE_URL =
   normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL) ?? PROD_API_URL;
-
-export const APNA_RASHI_PARTNER_TOKEN =
-  process.env.NEXT_PUBLIC_APNA_RASHI_PARTNER_TOKEN || "apna-rashi-dev-token";

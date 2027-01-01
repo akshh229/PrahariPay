@@ -8,6 +8,16 @@ Implements the social-recovery (Web of Trust) model.
 """
 
 from datetime import timedelta
+from hashlib import sha256
+from secrets import compare_digest, token_urlsafe
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from sqlalchemy.exc import IntegrityError
+
+from app.core.security import get_password_hash
+from app.api.v1.ppay import resolve_handle
+from fastapi import HTTPException
 
 from sqlalchemy.orm import Session
 
@@ -25,9 +35,10 @@ def _resolve_user(db: Session, identifier: str) -> User | None:
     user = db.query(User).filter(User.id == identifier).first()
     if user:
         return user
-    # Strip @ppay suffix if present
-    name = identifier.removesuffix("@ppay")
-    return db.query(User).filter(User.username == name).first()
+    try:
+        return resolve_handle(identifier, db)
+    except HTTPException:
+        return None
 
 
 def register_guardians(
@@ -41,12 +52,16 @@ def register_guardians(
 
     # Resolve all guardian identifiers to real users
     resolved: list[tuple[str, User]] = []
+    seen = set()
     for gid in guardian_ids:
         guardian_user = _resolve_user(db, gid)
         if guardian_user is None:
             raise ValueError(f"Guardian user '{gid}' not found")
         if guardian_user.id == user_id:
             raise ValueError("Cannot designate yourself as guardian")
+        if guardian_user.id in seen:
+            raise ValueError('Each guardian must be a different account')
+        seen.add(guardian_user.id)
         resolved.append((guardian_user.id, guardian_user))
 
     # Revoke existing guardians
@@ -85,7 +100,7 @@ def get_guardians(db: Session, user_id: str) -> list[Guardian]:
 
 def initiate_recovery(
     db: Session, user_id: str, new_public_key: str | None = None
-) -> RecoveryRequest:
+) -> tuple[RecoveryRequest, str]:
     """Create a recovery request. Guardians must approve it."""
     # Check user exists
     user = db.query(User).filter(User.id == user_id).first()
@@ -97,24 +112,34 @@ def initiate_recovery(
     if len(guardians) == 0:
         raise ValueError("No guardians registered — cannot initiate recovery")
 
-    # Expire any existing pending requests
-    db.query(RecoveryRequest).filter(
+    recent = db.query(RecoveryRequest).filter(
         RecoveryRequest.user_id == user_id,
-        RecoveryRequest.status == "pending",
-    ).update({"status": "expired"})
+        RecoveryRequest.created_at >= utcnow() - timedelta(hours=1),
+    ).count()
+    if recent >= 5:
+        raise ValueError("Too many recent requests. Try again later.")
+    if new_public_key:
+        try:
+            key = serialization.load_pem_public_key(new_public_key.encode())
+            if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(key.curve, ec.SECP256R1):
+                raise ValueError()
+        except (TypeError, ValueError) as error:
+            raise ValueError("Use a valid P-256 public key") from error
+    claim_code = token_urlsafe(32)
 
     quorum = min(settings.GUARDIAN_QUORUM, len(guardians))
     request = RecoveryRequest(
         user_id=user_id,
         required_approvals=quorum,
         new_public_key=new_public_key,
+        claim_digest=sha256(claim_code.encode()).hexdigest(),
         expires_at=utcnow()
         + timedelta(hours=settings.RECOVERY_EXPIRY_HOURS),
     )
     db.add(request)
     db.commit()
     db.refresh(request)
-    return request
+    return request, claim_code
 
 
 def approve_recovery(
@@ -160,33 +185,33 @@ def approve_recovery(
     if existing_approval:
         raise ValueError("You have already approved this recovery request")
 
-    # Record approval
-    approval = RecoveryApproval(
-        recovery_id=recovery_id, guardian_id=guardian_id
-    )
-    db.add(approval)
-    request.approvals += 1
-
-    # Check quorum
-    if request.approvals >= request.required_approvals:
-        request.status = "approved"
-        # Apply the new public key if provided
-        if request.new_public_key:
-            user = db.query(User).filter(User.id == request.user_id).first()
-            if user:
-                user.public_key = request.new_public_key
-
-    db.commit()
+    changed = db.query(RecoveryRequest).filter(
+        RecoveryRequest.id == recovery_id,
+        RecoveryRequest.status == "pending",
+        RecoveryRequest.approvals == request.approvals,
+    ).update({
+        "approvals": request.approvals + 1,
+        "status": "approved" if request.approvals + 1 >= request.required_approvals else "pending",
+    })
+    if not changed:
+        db.rollback()
+        raise ValueError("Recovery changed. Refresh and try again.")
+    db.add(RecoveryApproval(recovery_id=recovery_id, guardian_id=guardian_id))
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise ValueError("This guardian has already approved the request") from error
     db.refresh(request)
     return request
 
 
 def get_recovery_status(db: Session, recovery_id: str):
-    return (
-        db.query(RecoveryRequest)
-        .filter(RecoveryRequest.id == recovery_id)
-        .first()
-    )
+    request = db.get(RecoveryRequest, recovery_id)
+    if request and request.status in ("pending", "approved") and request.expires_at and request.expires_at <= utcnow():
+        request.status = "expired"
+        db.commit()
+    return request
 
 
 def get_pending_recoveries_for_guardian(db: Session, guardian_id: str):
@@ -204,6 +229,38 @@ def get_pending_recoveries_for_guardian(db: Session, guardian_id: str):
         .filter(
             RecoveryRequest.user_id.in_(user_ids),
             RecoveryRequest.status == "pending",
+            RecoveryRequest.expires_at > utcnow(),
         )
         .all()
     )
+
+
+
+def complete_recovery(db: Session, recovery_id: str, claim_code: str, password: str) -> User:
+    request = get_recovery_status(db, recovery_id)
+    digest = sha256(claim_code.encode()).hexdigest()
+    if (
+        request is None or request.status != "approved"
+        or not request.claim_digest or not compare_digest(digest, request.claim_digest)
+    ):
+        raise ValueError("Recovery is not approved, has expired, or the claim code is incorrect")
+    if len(password.encode()) > 72:
+        raise ValueError("Password must be at most 72 UTF-8 bytes")
+
+    changed = db.query(RecoveryRequest).filter(
+        RecoveryRequest.id == recovery_id, RecoveryRequest.status == "approved",
+        RecoveryRequest.expires_at > utcnow(),
+    ).update({"status": "completed", "claim_digest": None})
+    if not changed:
+        raise ValueError("Recovery request is no longer available")
+
+    user = db.get(User, request.user_id)
+    user.hashed_password = get_password_hash(password)
+    user.public_key = request.new_public_key
+    user.auth_version += 1
+    db.query(RecoveryRequest).filter(
+        RecoveryRequest.user_id == user.id,
+        RecoveryRequest.status.in_(("pending", "approved")),
+    ).update({"status": "expired", "claim_digest": None})
+    db.commit()
+    return user

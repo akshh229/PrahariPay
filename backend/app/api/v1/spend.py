@@ -1,22 +1,21 @@
 from typing import List
-from datetime import datetime
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
-from app.core.config import settings
 from app.core.deps import get_current_user
+from app.api.v1.loans import apna_rashi_callback
 from app.db.database import get_db
 from app.db.models import BudgetThreshold, LoanApplication, User
 from app.models.loan import (
     ApnaRashiLoanApplicationRequest,
     ApnaRashiLoanApplicationResponse,
-    ApnaRashiLoanStatusUpdateRequest,
     ConfidenceBand,
     LoanApplicationListItem,
     LoanApplicationListResponse,
 )
+from app.models.money import PaymentAmount
 from app.models.spend import (
     SpendAnalysisResponse,
     SpendAlert,
@@ -31,7 +30,6 @@ from app.services.spend_analyzer import (
     compute_confidence_score,
     generate_alerts,
     generate_ai_insights,
-    seed_demo_transactions_for_user,
 )
 from app.core.time import utcnow
 
@@ -60,10 +58,12 @@ def _to_confidence_band(raw_band: str, is_insufficient_data: bool) -> Confidence
 
 
 @router.get("/analyze/{user_id}", response_model=SpendAnalysisResponse)
-async def get_spend_analysis(user_id: str, db: Session = Depends(get_db)):
+async def get_spend_analysis(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),):
     """
     Get full spend analysis: summary, category breakdown, and alerts.
     """
+    if current_user.id != user_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     summary = compute_spend_summary(db, user_id, period="monthly")
     alerts = generate_alerts(db, user_id)
     return SpendAnalysisResponse(summary=summary, alerts=alerts)
@@ -71,11 +71,13 @@ async def get_spend_analysis(user_id: str, db: Session = Depends(get_db)):
 
 @router.get("/summary/{user_id}", response_model=SpendSummary)
 async def get_spend_summary(
-    user_id: str, period: str = "monthly", db: Session = Depends(get_db)
+    user_id: str, period: str = "monthly", db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
 ):
     """
     Get spend summary for a specific period (daily, weekly, monthly).
     """
+    if current_user.id != user_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     if period not in ["daily", "weekly", "monthly"]:
         raise HTTPException(
             status_code=400, detail="Period must be daily, weekly, or monthly"
@@ -85,16 +87,18 @@ async def get_spend_summary(
 
 class BudgetSetRequest(BaseModel):
     category: SpendCategory
-    monthly_limit: float
+    monthly_limit: PaymentAmount
 
 
 @router.post("/budget/{user_id}")
 async def set_budget(
-    user_id: str, budget: BudgetSetRequest, db: Session = Depends(get_db)
+    user_id: str, budget: BudgetSetRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
 ):
     """
     Set or update a monthly budget limit for a category.
     """
+    if current_user.id != user_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     existing = (
         db.query(BudgetThreshold)
         .filter(
@@ -105,13 +109,13 @@ async def set_budget(
     )
 
     if existing:
-        existing.monthly_limit = budget.monthly_limit
-        existing.updated_at = datetime.utcnow()
+        existing.monthly_limit = float(budget.monthly_limit)
+        existing.updated_at = utcnow()
     else:
         new_budget = BudgetThreshold(
             user_id=user_id,
             category=budget.category.value,
-            monthly_limit=budget.monthly_limit,
+            monthly_limit=float(budget.monthly_limit),
         )
         db.add(new_budget)
 
@@ -123,10 +127,12 @@ async def set_budget(
 
 
 @router.get("/alerts/{user_id}", response_model=List[SpendAlert])
-async def get_spend_alerts(user_id: str, db: Session = Depends(get_db)):
+async def get_spend_alerts(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),):
     """
     Get active budget alerts and spend anomalies.
     """
+    if current_user.id != user_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     return generate_alerts(db, user_id)
 
 
@@ -134,11 +140,13 @@ async def get_spend_alerts(user_id: str, db: Session = Depends(get_db)):
 async def get_ai_insights(
     user_id: str,
     period: str = "monthly",
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
 ):
     """
     Get AI-driven insights for a user's spending patterns.
     """
+    if current_user.id != user_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     if period not in ["daily", "weekly", "monthly"]:
         raise HTTPException(
             status_code=400, detail="Period must be daily, weekly, or monthly"
@@ -156,11 +164,13 @@ async def get_ai_insights(
 async def get_credit_score(
     user_id: str,
     lookback_months: int = 6,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
 ):
     """
     Get lender-facing confidence score for a user based on spend behavior.
     """
+    if current_user.id != user_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     if lookback_months < 3 or lookback_months > 24:
         raise HTTPException(
             status_code=400,
@@ -173,31 +183,6 @@ async def get_credit_score(
         generated_at=utcnow().isoformat(),
         credit_score=compute_confidence_score(db, user_id, lookback_months=lookback_months),
     )
-
-
-@router.post("/seed-demo/{user_id}")
-async def seed_demo_activity(
-    user_id: str,
-    count: int = 24,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """
-    Seed demo transactions for the authenticated user.
-    Self-access only.
-    """
-    if current_user.id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
-
-    if count < 5 or count > 200:
-        raise HTTPException(status_code=400, detail="count must be between 5 and 200")
-
-    created = seed_demo_transactions_for_user(db, user_id=user_id, count=count)
-    return {
-        "status": "success",
-        "user_id": user_id,
-        "created_count": created,
-    }
 
 
 @router.post("/loan/apply-apnarashi", response_model=ApnaRashiLoanApplicationResponse)
@@ -274,36 +259,4 @@ async def list_loan_applications_from_spend(
     return LoanApplicationListResponse(applications=items, total=len(items))
 
 
-@router.post("/loan/apnarashi-callback", response_model=ApnaRashiLoanApplicationResponse)
-async def apna_rashi_callback_from_spend(
-    body: ApnaRashiLoanStatusUpdateRequest,
-    db: Session = Depends(get_db),
-    partner_token: str | None = Header(default=None, alias="x-partner-token"),
-):
-    if partner_token != settings.APNA_RASHI_CALLBACK_TOKEN:
-        raise HTTPException(status_code=401, detail="Invalid partner token")
-
-    row = (
-        db.query(LoanApplication)
-        .filter(
-            LoanApplication.id == body.application_id,
-            LoanApplication.partner == APNA_RASHI_PARTNER,
-        )
-        .first()
-    )
-    if row is None:
-        raise HTTPException(status_code=404, detail="Loan application not found")
-
-    row.status = body.status
-    row.updated_at = utcnow()
-    db.commit()
-    db.refresh(row)
-
-    return ApnaRashiLoanApplicationResponse(
-        application_id=row.id,
-        status=row.status,
-        confidence_score=row.confidence_score,
-        confidence_band=ConfidenceBand(row.confidence_band),
-        lookback_period_months=row.lookback_period_months,
-    )
-
+router.add_api_route("/loan/apnarashi-callback", apna_rashi_callback, methods=["POST"], response_model=ApnaRashiLoanApplicationResponse)

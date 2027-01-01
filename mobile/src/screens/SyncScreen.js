@@ -3,9 +3,8 @@ import { View, Text, StyleSheet, ActivityIndicator, Animated, Easing, Modal } fr
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import Constants from 'expo-constants';
-import { getTransactions, updateTransactions } from '../services/ledgerService'; 
-import { getSyncErrorMessage, syncTransactions } from '../services/syncService';
-import { broadcastP2PReceivedToBackend } from '../services/gossip';
+import { getTransactions } from '../services/ledgerService'; 
+import { getSyncErrorMessage, refreshServerWallet, syncTransactions } from '../services/syncService';
 import { getP2PStatus } from '../services/p2pService';
 import { API_BASE_URL } from '../services/apiConfig';
 import AnimatedScreen from '../components/AnimatedScreen';
@@ -28,7 +27,7 @@ export default function SyncScreen({ navigation }) {
     useEffect(() => {
         const loadPending = async () => {
             const allTx = await getTransactions();
-            setPendingCount(allTx.filter((tx) => !tx.synced).length);
+            setPendingCount(allTx.filter((tx) => !tx.synced && tx.status !== 'rejected').length);
         };
         const loadUser = async () => {
             const uid = await AsyncStorage.getItem('user_id');
@@ -60,33 +59,12 @@ export default function SyncScreen({ navigation }) {
     };
 
     const runSyncBatch = async (transactions, opts = { announceEmpty: true }) => {
-        if (!transactions || transactions.length === 0) {
-            if (opts.announceEmpty) {
-                showFullFeedback('empty', 'Everything is up to date.');
-            }
-            return;
-        }
-
         const response = await syncTransactions(transactions);
-        if (response && response.results) {
-            const updatesByTxId = {};
-            for (const result of response.results) {
-                updatesByTxId[result.transaction_id] = {
-                    synced: true,
-                    risk_score: result.risk_score,
-                    classification: result.classification,
-                };
-            }
-
-            const updatedLedger = await updateTransactions(updatesByTxId);
-            setPendingCount(updatedLedger.filter((tx) => !tx.synced).length);
-
-            const p2pTxs = transactions.filter((tx) => tx.received_via_p2p);    
-            if (p2pTxs.length > 0) {
-                await broadcastP2PReceivedToBackend(p2pTxs);
-            }
-
-            showFullFeedback('success', `${response.results.length} transactions synced successfully.`);
+        const updatedLedger = await refreshServerWallet();
+        setPendingCount(updatedLedger.filter(tx => !tx.synced && tx.status !== 'rejected').length);
+        const confirmed = response.results.filter(result => result.synced).length;
+        if (confirmed || opts.announceEmpty) {
+            showFullFeedback('success', confirmed ? `${confirmed} transactions confirmed.` : 'Wallet refreshed.');
         }
     };
 
@@ -112,15 +90,9 @@ export default function SyncScreen({ navigation }) {
         setSyncing(true);
         try {
             const allTx = await getTransactions();
-            const unsynced = allTx.filter((tx) => !tx.synced);
+            const unsynced = allTx.filter((tx) => !tx.synced && tx.status !== 'rejected');
 
-            if (unsynced.length === 0) {
-                showFullFeedback('empty', 'No offline transactions left to sync.');
-                setSyncing(false);
-                return;
-            }
-
-            await runSyncBatch(unsynced, { announceEmpty: false });
+            await runSyncBatch(unsynced);
         } catch (e) {
             showFullFeedback('error', getSyncErrorMessage(e));
         }

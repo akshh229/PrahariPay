@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 
 from app.db.database import Base
@@ -30,8 +31,10 @@ class User(Base):
     id = Column(String, primary_key=True, default=_uuid)
     username = Column(String(100), unique=True, nullable=False, index=True)
     hashed_password = Column(String(255), nullable=False)
+    ppay_id = Column(String(120), unique=True, index=True)
+    auth_version = Column(Integer, nullable=False, default=0, server_default='0')
     public_key = Column(Text, nullable=True)
-    balance = Column(Float, default=100000.0)
+    balance = Column(Float, default=0.0)
     offline_credit_limit = Column(Float, default=2000.0)
     trust_score = Column(Float, default=1.0)
     is_merchant = Column(Boolean, default=False)
@@ -62,6 +65,7 @@ class TransactionRecord(Base):
 
 class BudgetThreshold(Base):
     __tablename__ = "budget_thresholds"
+    __table_args__ = (UniqueConstraint("user_id", "category"),)
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(String, nullable=False, index=True)
@@ -114,12 +118,14 @@ class RecoveryRequest(Base):
     approvals = Column(Integer, default=0)
     required_approvals = Column(Integer, default=3)
     new_public_key = Column(Text, nullable=True)
+    claim_digest = Column(String(64), nullable=True)
     created_at = Column(DateTime, default=utcnow)
     expires_at = Column(DateTime, nullable=True)
 
 
 class RecoveryApproval(Base):
     __tablename__ = "recovery_approvals"
+    __table_args__ = (UniqueConstraint("recovery_id", "guardian_id"),)
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     recovery_id = Column(

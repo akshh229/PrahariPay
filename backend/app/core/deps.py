@@ -36,7 +36,7 @@ async def get_current_user(
         )
 
     user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
+    if user is None or payload.get("ver", 0) != user.auth_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",
@@ -60,7 +60,10 @@ async def get_optional_user(
     user_id = payload.get("sub")
     if user_id is None:
         return None
-    return db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(User.id == user_id).first()
+    if payload.get('type') != 'access' or user is None or payload.get('ver', 0) != user.auth_version:
+        return None
+    return user
 
 
 async def get_sse_user(
@@ -102,7 +105,7 @@ async def get_sse_user(
         )
 
     user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
+    if user is None or payload.get("ver", 0) != user.auth_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",

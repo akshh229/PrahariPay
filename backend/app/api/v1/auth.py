@@ -4,6 +4,8 @@ Registration, login, token refresh, keypair generation, and profile.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
@@ -26,7 +28,6 @@ from app.models.auth import (
 from app.services.user_service import (
     authenticate_user,
     create_user,
-    get_user_by_username,
 )
 
 router = APIRouter()
@@ -35,22 +36,24 @@ router = APIRouter()
 @router.post("/register", response_model=TokenResponse, status_code=201)
 async def register(body: UserRegister, db: Session = Depends(get_db)):
     """Register a new user account."""
-    existing = get_user_by_username(db, body.username)
+    handle = body.username.lower()
+    existing = db.query(User).filter(
+        (func.lower(User.username) == handle) | (User.ppay_id == handle + '@ppay')
+    ).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Username already taken",
         )
 
-    user = create_user(
-        db,
-        username=body.username,
-        password=body.password,
-        is_merchant=body.is_merchant,
-    )
+    try:
+        user = create_user(db, body.username, body.password, body.is_merchant)
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(409, "Username already taken") from error
 
-    access_token = create_access_token({"sub": user.id})
-    refresh_token = create_refresh_token({"sub": user.id})
+    access_token = create_access_token({"sub": user.id, "ver": user.auth_version})
+    refresh_token = create_refresh_token({"sub": user.id, "ver": user.auth_version})
 
     return TokenResponse(
         access_token=access_token,
@@ -70,8 +73,8 @@ async def login(body: UserLogin, db: Session = Depends(get_db)):
             detail="Invalid username or password",
         )
 
-    access_token = create_access_token({"sub": user.id})
-    refresh_token = create_refresh_token({"sub": user.id})
+    access_token = create_access_token({"sub": user.id, "ver": user.auth_version})
+    refresh_token = create_refresh_token({"sub": user.id, "ver": user.auth_version})
 
     return TokenResponse(
         access_token=access_token,
@@ -93,14 +96,14 @@ async def refresh_token(body: TokenRefresh, db: Session = Depends(get_db)):
 
     user_id = payload.get("sub")
     user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
+    if user is None or payload.get("ver", 0) != user.auth_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
+            detail="Session is no longer valid",
         )
 
-    access_token = create_access_token({"sub": user.id})
-    new_refresh = create_refresh_token({"sub": user.id})
+    access_token = create_access_token({"sub": user.id, "ver": user.auth_version})
+    new_refresh = create_refresh_token({"sub": user.id, "ver": user.auth_version})
 
     return TokenResponse(
         access_token=access_token,
@@ -138,20 +141,3 @@ async def gen_keys(
         public_key=public_pem,
         private_key=private_pem,
     )
-
-
-@router.get("/resolve-ppay/{ppay_id}")
-async def resolve_ppay_id(ppay_id: str, db: Session = Depends(get_db)):
-    """Resolve a PrahariPay handle (username or user@ppay) to a user profile."""
-    name = ppay_id.removesuffix("@ppay")
-    user = db.query(User).filter(User.username == name).first()
-    if user is None:
-        raise HTTPException(status_code=404, detail="PrahariPay ID not found")
-    return {
-        "user_id": user.id,
-        "username": user.username,
-        "ppay_id": f"{user.username}@ppay",
-        "full_name": user.username,
-        "is_merchant": user.is_merchant,
-        "trust_score": user.trust_score,
-    }

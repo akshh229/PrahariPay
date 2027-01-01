@@ -4,13 +4,20 @@ Pydantic schemas for authentication.
 
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class UserRegister(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
-    password: str = Field(..., min_length=6)
+    password: str = Field(..., min_length=6, max_length=72)
     is_merchant: bool = False
+
+    @field_validator('password')
+    @classmethod
+    def validate_password_bytes(cls, value: str) -> str:
+        if len(value.encode()) > 72:
+            raise ValueError('Password must be at most 72 UTF-8 bytes')
+        return value
 
 
 class UserLogin(BaseModel):

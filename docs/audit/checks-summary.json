@@ -1,0 +1,97 @@
+[
+  {
+    "component": "dashboard",
+    "exit_code": 1,
+    "counts": {
+      "info": 0,
+      "low": 1,
+      "moderate": 4,
+      "high": 11,
+      "critical": 2,
+      "total": 18
+    },
+    "direct": [
+      {
+        "name": "next",
+        "severity": "critical",
+        "fix": {
+          "name": "next",
+          "version": "16.5.3",
+          "isSemVerMajor": false
+        }
+      }
+    ]
+  },
+  {
+    "component": "mobile",
+    "exit_code": 1,
+    "counts": {
+      "info": 0,
+      "low": 1,
+      "moderate": 22,
+      "high": 21,
+      "critical": 3,
+      "total": 47
+    },
+    "direct": [
+      {
+        "name": "@expo/ngrok",
+        "severity": "moderate",
+        "fix": false
+      },
+      {
+        "name": "axios",
+        "severity": "high",
+        "fix": true
+      },
+      {
+        "name": "expo",
+        "severity": "moderate",
+        "fix": {
+          "name": "expo",
+          "version": "58.1.5",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "expo-constants",
+        "severity": "moderate",
+        "fix": {
+          "name": "expo-constants",
+          "version": "58.0.16",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "expo-dev-client",
+        "severity": "moderate",
+        "fix": {
+          "name": "expo-dev-client",
+          "version": "58.0.23",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "expo-notifications",
+        "severity": "moderate",
+        "fix": {
+          "name": "expo-notifications",
+          "version": "58.1.12",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "uuid",
+        "severity": "moderate",
+        "fix": {
+          "name": "expo",
+          "version": "58.1.5",
+          "isSemVerMajor": true
+        }
+      }
+    ]
+  },
+  {
+    "exit_code": 0
+  }
+]

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.db.models import TransactionRecord
 
 
-def get_transactions(merchant_id: str, db: Session) -> list[dict]:
+def get_transactions(merchant_id: str, db: Session, limit: int = 500) -> list[dict]:
     """Return all transactions for a merchant, most recent first."""
     rows = (
         db.query(TransactionRecord)
@@ -18,7 +18,8 @@ def get_transactions(merchant_id: str, db: Session) -> list[dict]:
             (TransactionRecord.merchant_id == merchant_id)
             | (TransactionRecord.receiver_id == merchant_id)
         )
-        .order_by(TransactionRecord.timestamp.desc())
+        .order_by(TransactionRecord.timestamp.desc(), TransactionRecord.id.desc())
+        .limit(limit)
         .all()
     )
     results = []

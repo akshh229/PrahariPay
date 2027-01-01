@@ -1,0 +1,31 @@
+{
+  "concurrent_ledger_writes": {
+    "requested": 2,
+    "persisted": 1
+  },
+  "legacy_account_migration": {
+    "user_b_received_user_a_ledger": true
+  },
+  "unverified_incoming_credit": {
+    "initial": 1000,
+    "final": 1100,
+    "signature_present": false
+  },
+  "string_amount_credit": {
+    "initial": 1000,
+    "received_amount": "500",
+    "final": 1000500
+  },
+  "negative_amount_credit": {
+    "initial": 1000,
+    "received_amount": -25,
+    "final": 975
+  },
+  "chunk_framing": {
+    "chunks": 2,
+    "independently_parseable": [
+      false,
+      false
+    ]
+  }
+}

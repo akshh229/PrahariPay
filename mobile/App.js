@@ -75,7 +75,6 @@ function MainTabs() {
 }
 
 export default function App() {
-  const p2pInitializedRef = useRef(false);
   const appStateRef = useRef(AppState.currentState);
 
   // Initialize notifications once on app start
@@ -89,16 +88,14 @@ export default function App() {
       if (appStateRef.current.match(/inactive|background/) && nextState === 'active') {
         // App came to foreground — restart P2P if user is logged in
         const userId = await AsyncStorage.getItem('user_id');
-        if (userId && !p2pInitializedRef.current) {
+        if (userId) {
           await initP2P(userId);
-          p2pInitializedRef.current = true;
         }
       } else if (nextState === 'background') {
         // App going to background — stop P2P after grace period
         setTimeout(async () => {
           if (AppState.currentState === 'background') {
             await stopP2P();
-            p2pInitializedRef.current = false;
           }
         }, 30000); // 30s grace period
       }
@@ -110,7 +107,7 @@ export default function App() {
 
   // Start P2P when navigating to Main (post-login)
   const handleNavigationStateChange = async (state) => {
-    if (!state || p2pInitializedRef.current) return;
+    if (!state) return;
 
     // Check if we're on the Main screen (user is logged in)
     const currentRoute = getActiveRouteName(state);

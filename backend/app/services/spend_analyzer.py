@@ -221,6 +221,8 @@ def compute_confidence_score(
         .filter(
             TransactionRecord.sender_id == user_id,
             TransactionRecord.timestamp >= start_date,
+            TransactionRecord.timestamp <= now,
+            TransactionRecord.signature.notin_(('seed_signature', 'demo_signature')),
         )
         .all()
     )
@@ -229,12 +231,14 @@ def compute_confidence_score(
         .filter(
             TransactionRecord.receiver_id == user_id,
             TransactionRecord.timestamp >= start_date,
+            TransactionRecord.timestamp <= now,
+            TransactionRecord.signature.notin_(('seed_signature', 'demo_signature')),
         )
         .all()
     )
 
     all_rows = outgoing + incoming
-    history_months = len({(tx.timestamp.year, tx.timestamp.month) for tx in all_rows if tx.timestamp})
+    history_months = len({(tx.timestamp - start_date).days // 30 for tx in all_rows})
 
     if len(outgoing) < 5 or history_months < 2:
         return CreditScoreForLenders(
@@ -263,10 +267,8 @@ def compute_confidence_score(
     for tx in incoming:
         if not tx.timestamp:
             continue
-        month_delta = (now.year - tx.timestamp.year) * 12 + (now.month - tx.timestamp.month)
-        if 0 <= month_delta < lookback_months:
-            index = lookback_months - 1 - month_delta
-            monthly_income[index] += tx.amount
+        index = min(lookback_months - 1, (tx.timestamp - start_date).days // 30)
+        monthly_income[index] += tx.amount
 
     total_outgoing = sum(tx.amount for tx in outgoing)
     total_incoming = sum(tx.amount for tx in incoming)
