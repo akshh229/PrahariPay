@@ -1,346 +1,179 @@
-🛡 PrahariPay
-AI-Powered Offline-First Guardian Payment Protocol
-
-Payments Protected. Even Offline.
-
-🌍 Overview
-
-PrahariPay is an intelligent, offline-first digital payment system designed to operate in low-connectivity and disaster-prone environments.
-
-Unlike traditional payment systems that fail without internet access, PrahariPay enables:
-
-Secure peer-to-peer offline transactions
-
-AI-powered conflict resolution during sync
-
-AI Spend Analyzer for intelligent spending insights and budget intelligence
-
-Guardian-based social recovery (no seed phrases)
-
-Gossip-style transaction redundancy
-
-Eventual consistency with central ledger
-
-PrahariPay acts as a digital Prahari (guardian) — protecting transactions even when networks fail.
-
-🚨 Problem
-
-Digital payment systems like UPI, card networks, and centralized wallets depend on continuous connectivity.
-
-In:
-
-Rural regions
-
-Disaster zones
-
-Underground facilities
-
-Network outage scenarios
-
-Payments either fail or become insecure.
-
-Additionally:
-
-Lost devices = lost access
-
-Offline transactions risk double-spending
-
-Ledger data may be permanently lost
-
-💡 Solution
-
-PrahariPay introduces a multi-layer resilience architecture:
-
-📴 Offline Payment Engine
-
-Users transact without internet using locally signed ledgers.
-
-🧠 Conflict Resolution Intelligence (AI)
-
-When connectivity returns, an AI-driven engine analyzes conflicts instead of naïve timestamp rules.
-
-🛡 Social Recovery (Web of Trust)
-
-Users recover wallets via guardian quorum (e.g., 3-of-5 approvals). No seed phrases.
-
-🌐 Gossip Protocol Redundancy
-
-Transactions propagate to nearby peers, ensuring survivability even if devices are destroyed.
-
-� AI Spend Analyzer
-
-Intelligent spending analysis engine that categorizes transactions, detects spending patterns, provides budget recommendations, and alerts users to unusual spending behavior — all powered by on-device + server-side AI.
-
-�🔄 Smart Sync Optimization
-
-AI determines optimal sync timing based on battery, signal, and pending transactions.
-
-🏗 System Architecture
-Mobile App (Offline-First)
- ├── Local Ledger (Append-Only)
- ├── Offline Payment Engine
- ├── Gossip Propagation Layer
- ├── Guardian Recovery Client
- ├── Edge Risk Estimator
- │
- ↓
-FastAPI Backend
- ├── Ledger Reconciliation Engine
- ├── Conflict Resolution Intelligence
- ├── Anomaly Detection Engine
- ├── AI Spend Analyzer Engine
- ├── Guardian Recovery Manager
- ├── Peer Cache (Redundancy)
- ├── Credit Adjustment Engine
-
-🔐 Key Features
-1️⃣ Offline-First Transactions
-
-Append-only local ledger
-
-Token-based spending model
-
-Offline credit limits
-
-Double-spend prevention
-
-2️⃣ AI-Powered Conflict Resolution
-
-During sync, the system evaluates:
-
-Duplicate token usage
-
-Offline transaction bursts
-
-High-value transaction patterns
-
-Sync delay anomalies
-
-Outputs:
-
-Risk Score (0–1)
-
-Classification:
-
-Valid
-
-Likely Honest Conflict
-
-Suspicious
-
-Likely Fraud
-
-3️⃣ Anomaly Detection Engine
-
-Detects:
-
-Collusion patterns
-
-Circular transaction loops
-
-Repeated peer abuse
-
-Burst transaction anomalies
-
-4️⃣ Social Recovery (Guardian Model)
-
-User designates 5 guardians
-
-Recovery threshold: 3-of-5 quorum
-
-New key registered after approval
-
-No seed phrase required
-
-Inspired by quorum-based smart contract wallets.
-
-5️⃣ Gossip Redundancy Layer
-
-Transactions:
-
-Propagate to nearby peer nodes
-
-Stored redundantly
-
-Reconstructed during sync
-
-Ensures:
-
-Data survivability
-
-No single point of failure
-
-Eventual consistency
-
-6️⃣ AI Spend Analyzer
-
-Per-user and per-merchant intelligent spending analysis:
-
-Automatic transaction categorization (food, transport, utilities, etc.)
-
-Daily / weekly / monthly spend summaries with trend detection
-
-Budget threshold alerts and overspend warnings
-
-Peer comparison — anonymous spend benchmarking
-
-Merchant-side revenue analytics and customer spend patterns
-
-Anomalous spend detection (sudden spikes, unusual categories)
-
-Works offline: local analysis on-device, enriched after sync
-
-7️⃣ Network-Aware Smart Sync
-
-Client-side logic determines:
-
-Immediate sync
-
-Batched sync
-
-Delayed sync
-
-Based on:
-
-Battery level
-
-Signal strength
-
-Pending transaction count
-
-🔁 Worst Case Scenario Handling
-Scenario	Resolution
-User loses phone	Guardian recovery
-Both sender & receiver devices destroyed	Gossip redundancy + sync reconstruction
-Double-spend attempt	AI conflict resolution
-Collusion attempt	Anomaly detection
-🛠 Tech Stack
-Mobile App
-
-React Native (Expo)
-
-AsyncStorage / SQLite
-
-UUID token simulation
-
-Axios
-
-Backend
-
-FastAPI (Python)
-
-Pydantic models
-
-Rule-based AI logic (upgrade-ready)
-
-AI Layer (MVP)
-
-Risk scoring logic
-
-Pattern detection rules
-
-Spend Analyzer (categorization, trends, budgets)
-
-Upgrade path to ML models
-
-🚀 Getting Started
-Clone Repository
-git clone https://github.com/your-username/praharipay.git
-cd praharipay
-
-Mobile Setup
+# PrahariPay
+
+**AI-Powered Offline-First Guardian Payment Protocol**
+
+*Payments Protected. Even Offline.*
+
+## Overview
+
+PrahariPay is an offline-first digital payment prototype designed for low-connectivity and outage scenarios. It combines locally signed transactions, server-authoritative settlement with double-spend rejection, rule-based risk scoring and spend analytics, social guardian recovery, and authenticated receipt-copy redundancy.
+
+- **Web Dashboard (Netlify):** <https://praharipay.netlify.app>
+- **Backend API (Railway):** <https://praharipay-production.up.railway.app> ([API Docs](https://praharipay-production.up.railway.app/docs))
+
+> **Prototype status:** Backend settlement invariants, auth/ownership boundaries, ECDSA P-256 cross-language signing, Alembic migrations, and CI checks are implemented and tested. The AI/risk layer is rule-based/statistical (not trained ML), and native BLE transport still requires a rebuilt dev client and physical two-device testing.
+
+## Architecture
+
+```text
+Mobile App (Expo / React Native)
+├── Scoped Local Wallet (AsyncStorage, serialized writes)
+├── Interoperable ECDSA P-256 Signing (@noble/curves, DER/SHA-256)
+├── Framed BLE P2P Mesh (20-byte ATT MTU framing + write-event forwarding)
+├── Authenticated Gossip Receipt Relay
+└── Online/Offline Sync Client (token refresh + participant sync)
+          │
+          ▼
+Dashboard (Next.js Static Export → Netlify)
+├── Merchant & Personal Wallet Views
+├── Spend Analyzer, Insights & Loan Applications
+├── Guardian Management & Recovery Flow
+└── Live SSE Transaction Updates
+          │
+          ▼
+FastAPI Backend (SQLite dev / PostgreSQL prod → Railway)
+├── Settlement Engine (atomic balance, cumulative offline allowance, token dedup)
+├── Risk Scoring & Anomaly Detection (rule-based / graph heuristics)
+├── Spend Analyzer & Lender Confidence Scoring
+├── Social Recovery (3-guardian quorum, claim code, session revocation)
+├── PrahariPay ID (@ppay handles) & Authenticated Gossip Store
+└── Alembic Schema Migrations
+```
+
+## Key Features & Implemented Guarantees
+
+- **Server-authoritative settlement:** Online payments (`POST /api/v1/payments`, `POST /api/v1/transfers/ppay`) and offline receipt sync (`POST /api/v1/sync`) execute atomic balance debits/credits using `NUMERIC(16, 2)` precision, idempotency checks, and sender/recipient ownership enforcement. Both senders and recipients can sync signed offline receipts.
+- **Protocol validation before acceptance:** Offline transactions are verified against the sender's ECDSA P-256 public key using the canonical `praharipay-offline-v1` payload (`payment_signature_payload` / `paymentCrypto.mjs`). Invalid/missing signatures return `422` and reused `token_id`s return `409` without modifying balances.
+- **Cumulative offline credit allowance:** Offline settlements atomically check and increment `offline_spent` against `offline_credit_limit`; online payments do not consume offline allowance.
+- **Risk scoring & anomaly detection:** Valid, authenticated payments receive a 0–1 risk score (`Valid`, `Likely Honest Conflict`, `Suspicious`, `Likely Fraud`) across high amount, burst, velocity, circular flow, and (offline-only) zero-peer propagation flags. Collusion/loop/burst checks and spend analytics are scoped to the authenticated user.
+- **Guardian social recovery:** Register up to 5 distinct guardians; recovery requires a 3-guardian quorum, enforces rate limits and expiry, requires a claimant code to reset password/public key, and increments `auth_version` to revoke prior access/refresh tokens.
+- **Authenticated gossip redundancy:** `POST /api/v1/gossip` stores signed JSON-string receipt copies owned by the authenticated participant with `message_id` conflict detection (`409`), hop caps (`<= 5`), and 30-day retention cleanup.
+- **Spend analyzer & loans:** Categorization, daily/weekly/monthly summaries, budget threshold upsert (`(user_id, category)` unique), AI-style rule insights, and Apna Rashi merchant loan applications with server-to-server callback token validation (`x-partner-token`).
+
+## Tech Stack
+
+| Layer | Stack |
+|---|---|
+| Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, `psycopg2-binary`, PyJWT, bcrypt, `cryptography` |
+| Dashboard | Next.js 16 (static export), React, TypeScript, Tailwind CSS |
+| Mobile | Expo SDK 54, React Native 0.81, `@noble/curves` + `@noble/hashes` (P-256), `react-native-ble-plx`, `react-native-ble-peripheral` (`file:./package`), AsyncStorage |
+| Deployment & CI | Railway (backend + PostgreSQL), Netlify (dashboard static export), GitHub Actions (`.github/workflows/ci.yml`) |
+
+## Getting Started
+
+### Clone
+
+```bash
+git clone https://github.com/akshh229/PrahariPay.git
+cd PrahariPay
+```
+
+### Backend Setup
+
+```bash
+cd backend
+python -m venv .venv312
+# Windows: .venv312\Scripts\activate
+# macOS/Linux: source .venv312/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python ../scripts/check_env.py
+alembic upgrade head
+python -m uvicorn app.main:app --reload
+```
+
+API docs are served at `http://127.0.0.1:8000/docs`.
+
+#### Demo Data (Isolated Local DB Only)
+
+New registrations start with a zero balance. `DEMO_SEED_ENABLED` defaults to `false`; enable it only against a separate local demo database.
+
+- Auto-seeded demo accounts (when `DEMO_SEED_ENABLED=true`): `demo_merchant`, `demo_alice`, `demo_bob`, `demo_charlie`, `demo_diana` (password: `demo1234`).
+- Signed settlement demo script (refuses `APP_ENV=production`, uses real P-256 signatures, and demonstrates `409`/`422` rejections):
+
+```bash
+cd backend
+python scripts/seed_admin_demo.py
+```
+
+### Dashboard Setup
+
+```bash
+cd dashboard
+npm install
+cp .env.example .env.local
+# Set NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api/v1 for local dev
+npm run dev
+```
+
+Production build (static export to `dashboard/out/`):
+
+```bash
+npx tsc --noEmit --incremental false && npm run build
+```
+
+### Mobile Setup
+
+```bash
 cd mobile
 npm install
+# Configure EXPO_PUBLIC_API_URL (and optional EXPO_PUBLIC_USE_LAN=true) in mobile/.env
 npx expo start
+```
 
-Backend Setup
+> BLE peripheral/central features require a native development client build (`npx expo run:android` / `npx expo run:ios`), not Expo Go. The patched `react-native-ble-peripheral` module lives in `mobile/package/`.
+
+## Environment & Deployment
+
+### Railway (Backend)
+
+- **Root Directory:** `backend`
+- **Config file:** `backend/railway.json` (`python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}`, healthcheck `/`)
+- **Python version:** `backend/.python-version` (`3.12`)
+- **URL normalization:** `postgres://` and `postgresql://` are normalized to `postgresql+psycopg2://` automatically.
+- **Required environment variables:**
+  - `APP_ENV=production`
+  - `SECRET_KEY` (unique random string, at least 32 characters)
+  - `DATABASE_URL` (PostgreSQL connection URL)
+  - `CORS_ORIGINS` (comma-separated frontend origins, no trailing slash, e.g. `https://praharipay.netlify.app`)
+- **Optional environment variables:**
+  - `APNA_RASHI_CALLBACK_TOKEN` (server-to-server bank callback token; never expose in browser code)
+  - `ACCESS_TOKEN_EXPIRE_MINUTES` (default `60`)
+  - `REFRESH_TOKEN_EXPIRE_DAYS` (default `7`)
+
+### Netlify (Dashboard)
+
+Configured via [netlify.toml](netlify.toml) (`base = "dashboard"`, `command = "npm run build"`, `publish = "out"`).
+
+- Set `NEXT_PUBLIC_API_URL=https://praharipay-production.up.railway.app/api/v1` in Netlify Site Configuration (Next.js inlines `NEXT_PUBLIC_*` variables at build time, so rebuild after changing it).
+
+## Testing & Verification
+
+GitHub Actions (`.github/workflows/ci.yml`) runs all three suites on pushes to `main` and pull requests:
+
+```bash
+# Backend (use an isolated temp SQLite database)
 cd backend
-pip install -r requirements.txt
-uvicorn main:app --reload
+DATABASE_URL=sqlite:////tmp/praharipay_test.db DEMO_SEED_ENABLED=false pytest tests -q
 
-### Demo Users (Auto-Seeded)
+# Dashboard
+cd dashboard
+npx tsc --noEmit --incremental false && npm run build
 
-Set `DEMO_SEED_ENABLED=true` only with a separate local demo database. The default is `false`. The web demo uses browser-local sample data.
+# Mobile unit tests (BLE framing, gossip payload contract, ECDSA P-256)
+cd mobile
+npm test
+```
 
-Use any of these credentials:
+See [docs/PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md) for the historical audit baseline and remaining roadmap considerations.
 
-- Username: `demo_merchant` | Password: `demo1234`
-- Username: `demo_alice` | Password: `demo1234`
-- Username: `demo_bob` | Password: `demo1234`
-- Username: `demo_charlie` | Password: `demo1234`
-- Username: `demo_diana` | Password: `demo1234`
+## Roadmap
 
-New registrations start with zero balance. Use the isolated demo for funded test accounts. Production requires `APP_ENV=production`, a unique `SECRET_KEY`, and `CORS_ORIGINS` for the deployed web origin. Configure `APNA_RASHI_CALLBACK_TOKEN` on the backend and partner only.
+- Physical two-device BLE outage/reconnect verification on rebuilt native dev clients
+- SQLite-backed mobile persistence for transactional ledger + outbox storage
+- Shared event broker for multi-worker SSE notifications
+- ML-backed risk scoring and spend forecasting (replacing current rule-based heuristics)
 
-🧪 Demo Flow
-
-Enable Offline Mode
-
-Make multiple transactions
-
-Observe local ledger growth
-
-Trigger Sync
-
-View AI risk classification
-
-Simulate conflict
-
-View AI Spend Analyzer insights and category breakdown
-
-Trigger guardian recovery
-
-Restore wallet access
-
-🔭 Future Roadmap
-
-AI Spend Analyzer v2 — ML-based category prediction and personalized budget coaching
-
-Real NFC pairing
-
-BLE mesh gossip propagation
-
-Blockchain smart contract wallet
-
-Federated learning fraud models
-
-On-device ML (TensorFlow Lite) for spend predictions
-
-Zero-knowledge recovery proofs
-
-🛡 Why PrahariPay?
-
-Because finance should not collapse when networks do.
-
-PrahariPay redefines digital trust by combining:
-
-Offline-first design
-
-AI intelligence
-
-Social recovery
-
-Distributed redundancy
-
-Into a unified guardian architecture.
-
-📜 License
+## License
 
 MIT License
-
-🤝 Contributing
-
-Currently built as a solo project.
-Future collaboration welcome for:
-
-ML model upgrades
-
-AI Spend Analyzer enhancements (NLP categorization, forecasting)
-
-Cryptographic hardening
-
-Mesh networking implementation
-
-🌟 Tagline
-
-PrahariPay — Your Intelligent Payment Guardian.
