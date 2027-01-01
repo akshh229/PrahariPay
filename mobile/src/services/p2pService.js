@@ -17,7 +17,7 @@
 
 import { BleManager } from 'react-native-ble-plx';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform, PermissionsAndroid } from 'react-native';
+import { Platform, PermissionsAndroid, NativeEventEmitter } from 'react-native';
 import Constants from 'expo-constants';
 import { getTransactions, saveTransaction } from './ledgerService';
 import { generateUUID } from '../utils/uuid';
@@ -44,6 +44,7 @@ let isAdvertising = false;
 let connectedPeers = new Map(); // { deviceId: { device, characteristics, userId } }
 let discoveredDevices = new Set();
 let scanSubscription = null;
+let peripheralWriteSubscription = null;
 let peripheralConfigured = false;
 
 // ─── Stats tracking ──────────────────────────────────────────────────
@@ -66,7 +67,7 @@ let stats = {
  * @param {string} userId - Current logged-in user's ID
  */
 export const initP2P = async (userId) => {
-    if (isActive && currentUserId === userId) return;
+    if (isActive && currentUserId === userId) return true;
     if (currentUserId && currentUserId !== userId) await stopP2P();
 
     currentUserId = userId;
@@ -76,7 +77,7 @@ export const initP2P = async (userId) => {
         const supportedPlatform = Platform.OS === 'android' || Platform.OS === 'ios';
         if (!supportedPlatform) {
             console.warn('[P2P] BLE not supported on this platform');
-            return;
+            return false;
         }
 
         // Check if running in Expo Go (no native BLE support)
@@ -84,7 +85,7 @@ export const initP2P = async (userId) => {
         const runningInExpoGo = appOwnership === 'expo' || appOwnership === 'storeClient';
         if (runningInExpoGo) {
             console.warn('[P2P] BLE not available in Expo Go, use dev-client for P2P');
-            return;
+            return false;
         }
 
         // Request permissions
@@ -92,7 +93,7 @@ export const initP2P = async (userId) => {
             const hasPermission = await requestBluetoothPermissions();
             if (!hasPermission) {
                 console.warn('[P2P] Bluetooth permissions denied');
-                return;
+                return false;
             }
         }
 
@@ -110,9 +111,11 @@ export const initP2P = async (userId) => {
         isActive = true;
         await persistStatus();
         console.log('[P2P] BLE mesh initialized for user:', userId);
+        return true;
     } catch (error) {
         console.warn('[P2P] Failed to initialize:', error?.message);
         isActive = false;
+        return false;
     }
 };
 
@@ -390,7 +393,7 @@ const handleDiscoveredDevice = async (device) => {
                 }
             );
         } catch (e) {
-            console.log('[P2P] Monitoring not supported, will use polling');
+            console.warn('[P2P] Monitoring not supported on characteristic:', e?.message);
         }
 
         // Persist stats
@@ -525,6 +528,23 @@ const startAdvertising = async (userId) => {
         const shortUser = String(userId || '').slice(0, 16);
         blePeripheral.setName(`PPAY_${shortUser}`);
 
+        if (!peripheralWriteSubscription && typeof blePeripheral.addListener === 'function') {
+            const emitter = new NativeEventEmitter(blePeripheral);
+            peripheralWriteSubscription = emitter.addListener('onCharacteristicWrite', (event) => {
+                if (!event?.data) return;
+                if (
+                    event.characteristic &&
+                    String(event.characteristic).toLowerCase() !== TX_CHARACTERISTIC_UUID
+                ) {
+                    return;
+                }
+                const base64Data = typeof event.data === 'string'
+                    ? event.data
+                    : Buffer.from(event.data.map((value) => value & 0xff)).toString('base64');
+                handleIncomingTransaction(base64Data, event.device || 'peripheral_write');
+            });
+        }
+
         await blePeripheral.start();
         console.log('[P2P] Advertising as:', userId);
         isAdvertising = true;
@@ -539,6 +559,10 @@ const startAdvertising = async (userId) => {
  */
 const stopAdvertising = async () => {
     try {
+        if (peripheralWriteSubscription) {
+            peripheralWriteSubscription.remove();
+            peripheralWriteSubscription = null;
+        }
         if (blePeripheral && typeof blePeripheral.stop === 'function') {
             blePeripheral.stop();
         }
@@ -592,7 +616,8 @@ const notifySubscribedPeers = async (payload) => {
             const data = Array.from(frame, value => value > 127 ? value - 256 : value);
             await blePeripheral.sendNotificationToDevices(P2P_SERVICE_UUID, TX_CHARACTERISTIC_UUID, data);
         }
-        return connectedPeers.size;
+        // react-native-ble-peripheral does not expose subscribed central count.
+        return 0;
     } catch (error) {
         console.warn('[P2P] Peripheral notify failed:', error?.message);
         return 0;

@@ -16,9 +16,9 @@ jest-coverage/
 .DS_Store
 Thumbs.db
 .android/
-android/
+/android/
 .ios/
-ios/
+/ios/
 *.jks
 *.keystore
 .gradle/

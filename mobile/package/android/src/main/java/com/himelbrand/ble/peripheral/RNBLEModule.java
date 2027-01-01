@@ -52,6 +52,8 @@ import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.WritableArray;
+import com.facebook.react.modules.core.DeviceEventManagerModule;
+import android.util.Base64;
 
 
 
@@ -149,13 +151,15 @@ public class RNBLEModule extends ReactContextBaseJavaModule{
             super.onCharacteristicWriteRequest(device, requestId, characteristic, preparedWrite,
                     responseNeeded, offset, value);
             characteristic.setValue(value);
-            WritableMap map = Arguments.createMap();
-            WritableArray data = Arguments.createArray();
-            for (byte b : value) {
-                data.pushInt((int) b);
+            if (value != null && this.reactContext != null && this.reactContext.hasActiveCatalystInstance()) {
+                WritableMap map = Arguments.createMap();
+                map.putString("data", Base64.encodeToString(value, Base64.NO_WRAP));
+                map.putString("device", device != null ? device.getAddress() : "unknown");
+                map.putString("characteristic", characteristic.getUuid().toString());
+                this.reactContext
+                        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
+                        .emit("onCharacteristicWrite", map);
             }
-            map.putArray("data", data);
-            map.putString("device", device.toString());
             if (responseNeeded) {
                 mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
             }
@@ -242,6 +246,16 @@ public class RNBLEModule extends ReactContextBaseJavaModule{
     @ReactMethod
     public void isAdvertising(Promise promise){
         promise.resolve(this.advertising);
+    }
+
+    @ReactMethod
+    public void addListener(String eventName) {
+        // Required for React Native NativeEventEmitter
+    }
+
+    @ReactMethod
+    public void removeListeners(Integer count) {
+        // Required for React Native NativeEventEmitter
     }
 
 }

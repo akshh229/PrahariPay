@@ -1,114 +1,62 @@
 /**
  * PrahariPay Crypto Service
- * ECDSA key generation and transaction signing.
- *
- * MVP: Uses expo-crypto for SHA-256 hashing + HMAC-based signature simulation.
- * Production: Should use react-native-quick-crypto or backend-delegated ECDSA.
+ * Interoperable ECDSA P-256 (SHA-256, DER) key generation, signing, and verification
+ * matching backend app.core.security and app.services.settlement.payment_signature_payload.
  */
 
 import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+    canonicalPaymentPayload,
+    generateP256KeypairFromSeed,
+    signPayloadDER,
+    verifyPayloadDER,
+} from './paymentCrypto.mjs';
 
-const KEYS_STORAGE_KEY = 'praharipay_keys';
+const keyStorageFor = (accountId) =>
+    accountId ? `praharipay_keys:${accountId}` : 'praharipay_keys';
 
-// ─── Key Management ──────────────────────────────────────────────────
+export { canonicalPaymentPayload };
 
-/**
- * Generate a simulated ECDSA keypair.
- * In production, replace with real ECDSA (secp256k1).
- * For MVP, we generate random hex strings as key material.
- */
-export const generateKeys = async () => {
-    try {
-        // Generate 32 random bytes for each key
-        const privateKeyBytes = await Crypto.getRandomBytesAsync(32);
-        const publicKeyBytes = await Crypto.getRandomBytesAsync(32);
-
-        const privateKey = Array.from(new Uint8Array(privateKeyBytes))
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('');
-        const publicKey = Array.from(new Uint8Array(publicKeyBytes))
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('');
-
-        await AsyncStorage.setItem(
-            KEYS_STORAGE_KEY,
-            JSON.stringify({ publicKey, privateKey })
-        );
-
-        return { publicKey, privateKey };
-    } catch (error) {
-        console.warn('[Crypto] Key generation failed:', error?.message);
-        return { publicKey: null, privateKey: null };
+export const generateKeys = async (accountId) => {
+    const owner = accountId ?? await AsyncStorage.getItem('user_id');
+    let keypair = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const seed = new Uint8Array(await Crypto.getRandomBytesAsync(32));
+        try {
+            keypair = generateP256KeypairFromSeed(seed);
+            break;
+        } catch {
+            // Retry on astronomically rare out-of-range scalar
+        }
     }
+    if (!keypair) {
+        throw new Error('Failed to generate P-256 keypair');
+    }
+    await AsyncStorage.setItem(keyStorageFor(owner), JSON.stringify(keypair));
+    return keypair;
 };
 
-/**
- * Load stored keys.
- */
-export const loadKeys = async () => {
+export const loadKeys = async (accountId) => {
     try {
-        const raw = await AsyncStorage.getItem(KEYS_STORAGE_KEY);
+        const owner = accountId ?? await AsyncStorage.getItem('user_id');
+        const raw = await AsyncStorage.getItem(keyStorageFor(owner));
         return raw ? JSON.parse(raw) : { publicKey: null, privateKey: null };
     } catch {
         return { publicKey: null, privateKey: null };
     }
 };
 
-// ─── Signing ─────────────────────────────────────────────────────────
-
-/**
- * Sign a transaction payload.
- *
- * MVP implementation: SHA-256 hash of the payload concatenated with private key.
- * This provides integrity verification but not true asymmetric crypto.
- *
- * @param {string} payload - JSON string of transaction data to sign
- * @param {string|null} privateKey - Hex-encoded private key
- * @returns {string} Signature string
- */
 export const signTransaction = async (payload, privateKey) => {
     if (!privateKey) {
-        // Fallback: simulated signature for dev/demo
-        return `simulated_sig_${Date.now()}`;
+        throw new Error('ECDSA private key is required to sign offline payments');
     }
-
-    try {
-        // Hash payload + private key for MVP signature
-        const dataToSign = `${payload}:${privateKey}`;
-        const hash = await Crypto.digestStringAsync(
-            Crypto.CryptoDigestAlgorithm.SHA256,
-            dataToSign
-        );
-        return `ecdsa_${hash}`;
-    } catch (error) {
-        console.warn('[Crypto] Signing failed:', error?.message);
-        return `fallback_sig_${Date.now()}`;
-    }
+    const text = typeof payload === 'string' ? payload : canonicalPaymentPayload(payload);
+    return signPayloadDER(text, privateKey);
 };
 
-/**
- * Verify a transaction signature.
- * MVP: Hash-based verification against known public key.
- * Production: Real ECDSA signature verification.
- *
- * @param {string} payload - Original payload string
- * @param {string} signature - Signature to verify
- * @param {string} publicKey - Signer's public key
- * @returns {boolean} Whether signature is valid
- */
 export const verifySignature = async (payload, signature, publicKey) => {
-    // For MVP with simulated signatures, always return true
-    // and let the backend do real verification on sync
-    if (signature.startsWith('simulated_sig_') || signature.startsWith('fallback_sig_')) {
-        return true; // Trust-then-verify: backend will check
-    }
-
-    if (signature.startsWith('ecdsa_') && publicKey) {
-        // In production, perform real ECDSA verification here
-        // For now, return true (trust-then-verify pattern)
-        return true;
-    }
-
-    return false;
+    if (!signature || !publicKey) return false;
+    const text = typeof payload === 'string' ? payload : canonicalPaymentPayload(payload);
+    return verifyPayloadDER(text, signature, publicKey);
 };

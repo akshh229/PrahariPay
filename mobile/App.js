@@ -76,6 +76,17 @@ function MainTabs() {
 
 export default function App() {
   const appStateRef = useRef(AppState.currentState);
+  const p2pUserRef = useRef(null);
+  const backgroundTimerRef = useRef(null);
+
+  const ensureP2P = async (userId) => {
+    if (!userId) return;
+    if (p2pUserRef.current === userId) return;
+    const started = await initP2P(userId);
+    if (started) {
+      p2pUserRef.current = userId;
+    }
+  };
 
   // Initialize notifications once on app start
   useEffect(() => {
@@ -86,15 +97,22 @@ export default function App() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', async (nextState) => {
       if (appStateRef.current.match(/inactive|background/) && nextState === 'active') {
+        if (backgroundTimerRef.current) {
+          clearTimeout(backgroundTimerRef.current);
+          backgroundTimerRef.current = null;
+        }
         // App came to foreground — restart P2P if user is logged in
         const userId = await AsyncStorage.getItem('user_id');
         if (userId) {
-          await initP2P(userId);
+          await ensureP2P(userId);
         }
       } else if (nextState === 'background') {
+        if (backgroundTimerRef.current) clearTimeout(backgroundTimerRef.current);
         // App going to background — stop P2P after grace period
-        setTimeout(async () => {
+        backgroundTimerRef.current = setTimeout(async () => {
+          backgroundTimerRef.current = null;
           if (AppState.currentState === 'background') {
+            p2pUserRef.current = null;
             await stopP2P();
           }
         }, 30000); // 30s grace period
@@ -102,20 +120,27 @@ export default function App() {
       appStateRef.current = nextState;
     });
 
-    return () => subscription?.remove();
+    return () => {
+      if (backgroundTimerRef.current) clearTimeout(backgroundTimerRef.current);
+      subscription?.remove();
+    };
   }, []);
 
   // Start P2P when navigating to Main (post-login)
   const handleNavigationStateChange = async (state) => {
     if (!state) return;
 
-    // Check if we're on the Main screen (user is logged in)
     const currentRoute = getActiveRouteName(state);
-    if (currentRoute && currentRoute !== 'Login' && currentRoute !== 'Register' && currentRoute !== 'Splash') {
+    if (currentRoute === 'Login' || currentRoute === 'Register') {
+      p2pUserRef.current = null;
+      return;
+    }
+    if (currentRoute && currentRoute !== 'Splash') {
       const userId = await AsyncStorage.getItem('user_id');
       if (userId) {
-        await initP2P(userId);
-        p2pInitializedRef.current = true;
+        await ensureP2P(userId);
+      } else {
+        p2pUserRef.current = null;
       }
     }
   };

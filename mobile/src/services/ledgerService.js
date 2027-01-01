@@ -41,6 +41,27 @@ export const setBalance = async (amount, accountId) => {
     await updateWallet(accountId ?? await currentAccount(), wallet => ({ ...wallet, balance: amount }));
 };
 
+export const reconcileServerBalance = async (accountId, serverBalance) => {
+    if (!Number.isFinite(serverBalance) || serverBalance < 0) return;
+    await updateWallet(accountId, wallet => {
+        const pendingOfflineDebits = wallet.transactions.reduce((sum, tx) => {
+            if (
+                tx.sender_id === accountId &&
+                !tx.synced &&
+                tx.status !== 'rejected' &&
+                tx.status !== 'pending_online' &&
+                Number.isFinite(Number(tx.amount)) &&
+                Number(tx.amount) > 0
+            ) {
+                return sum + Number(tx.amount);
+            }
+            return sum;
+        }, 0);
+        const adjusted = Math.max(0, Math.round((serverBalance - pendingOfflineDebits) * 100) / 100);
+        return { ...wallet, balance: adjusted };
+    });
+};
+
 export const isOfflineMode = async () => {
     const accountId = await currentAccount();
     return !!accountId && await AsyncStorage.getItem(accountKey(OFFLINE_KEY, accountId)) === 'true';

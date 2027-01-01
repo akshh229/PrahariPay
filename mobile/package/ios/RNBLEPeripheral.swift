@@ -114,21 +114,29 @@ class BLEPeripheral: RCTEventEmitter, CBPeripheralManagerDelegate {
     }
 
     // Respond to Write request
-    func peripheralManager(peripheral: CBPeripheralManager, didReceiveWriteRequests requests: [CBATTRequest])
+    func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest])
     {
+        guard let first = requests.first else { return }
         for request in requests
         {
             let characteristic = getCharacteristic(request.characteristic.uuid)
-            if (characteristic == nil) { alertJS("characteristic for writing not found") }
+            if (characteristic == nil) { alertJS("characteristic for writing not found"); continue }
             if request.characteristic.uuid.isEqual(characteristic?.uuid)
             {
                 let char = characteristic as! CBMutableCharacteristic
                 char.value = request.value
+                if let value = request.value, hasListeners {
+                    sendEvent(withName: "onCharacteristicWrite", body: [
+                        "data": value.base64EncodedString(),
+                        "device": request.central.identifier.uuidString,
+                        "characteristic": characteristic!.uuid.uuidString
+                    ])
+                }
             } else {
                 alertJS("characteristic you are trying to access doesn't match")
             }
         }
-        manager.respond(to: requests[0], withResult: .success)
+        manager.respond(to: first, withResult: .success)
     }
 
     // Respond to Subscription to Notification events
@@ -225,7 +233,7 @@ class BLEPeripheral: RCTEventEmitter, CBPeripheralManagerDelegate {
         }
     }
 
-    @objc override func supportedEvents() -> [String]! { return ["onWarning"] }
+    @objc override func supportedEvents() -> [String]! { return ["onWarning", "onCharacteristicWrite"] }
     override func startObserving() { hasListeners = true }
     override func stopObserving() { hasListeners = false }
     @objc override static func requiresMainQueueSetup() -> Bool { return false }

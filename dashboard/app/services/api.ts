@@ -115,13 +115,28 @@ export interface KeyPairResponse {
 }
 
 // ── Auth ──
+function extractErrorDetail(data: unknown, fallback: string): string {
+    if (data && typeof data === 'object' && 'detail' in data) {
+        const detail = (data as { detail?: unknown }).detail;
+        if (typeof detail === 'string' && detail.trim()) return detail;
+        if (Array.isArray(detail) && detail[0] && typeof detail[0] === 'object' && 'msg' in detail[0]) {
+            const msg = (detail[0] as { msg?: unknown }).msg;
+            if (typeof msg === 'string' && msg.trim()) return msg;
+        }
+    }
+    return fallback;
+}
+
 export const login = async (username: string, password: string) => {
     const res = await fetch(`${API_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
     });
-    if (!res.ok) throw new Error('Login failed');
+    if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(extractErrorDetail(data, 'Login failed'));
+    }
     return res.json() as Promise<TokenResponse>;
 };
 
@@ -131,7 +146,10 @@ export const register = async (username: string, password: string, is_merchant: 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password, is_merchant }),
     });
-    if (!res.ok) throw new Error('Registration failed');
+    if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(extractErrorDetail(data, 'Registration failed'));
+    }
     return res.json() as Promise<TokenResponse>;
 };
 

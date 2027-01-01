@@ -79,11 +79,14 @@ export default function Login() {
               );
               sessionStorage.removeItem(DEMO_SESSION);
               router.replace(entryDestination());
-            } catch {
+            } catch (err) {
+              const message = err instanceof Error ? err.message.trim() : "";
               fail(
-                newUser
-                  ? "Couldn’t register. Check your details and try again."
-                  : "Couldn’t sign in. Check your details and connection.",
+                message && message !== "Login failed" && message !== "Registration failed" && message !== "Failed to fetch"
+                  ? message
+                  : newUser
+                    ? "Couldn’t register. Check your details and try again."
+                    : "Couldn’t sign in. Check your details and connection.",
               );
               wait(false);
             }

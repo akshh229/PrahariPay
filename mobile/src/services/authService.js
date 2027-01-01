@@ -1,7 +1,7 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, API_TIMEOUT_MS } from './apiConfig';
-import { setBalance } from './ledgerService';
+import { reconcileServerBalance } from './ledgerService';
 
 const authClient = axios.create({
     baseURL: API_BASE_URL,
@@ -61,7 +61,7 @@ export const loginUser = async (username, password) => {
             headers: { Authorization: `Bearer ${response.data.access_token}` },
         });
         if (typeof profile?.data?.balance === 'number') {
-            await setBalance(profile.data.balance, response.data.user_id);
+            await reconcileServerBalance(response.data.user_id, profile.data.balance);
         }
     } catch {
         // keep login successful even if profile refresh fails
