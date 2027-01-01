@@ -1,26 +1,27 @@
 # PrahariPay Backend Dependencies
 
 # Web framework
-fastapi
-uvicorn[standard]
-pydantic
+fastapi>=0.141,<1
+uvicorn[standard]>=0.52,<1
+pydantic>=2.13,<3
 
 # Database
-sqlalchemy
-aiosqlite
-psycopg2-binary  # PostgreSQL driver (production / Railway)
+sqlalchemy>=2.0.52,<3
+aiosqlite>=0.22,<1
+psycopg2-binary>=2.9.12,<3  # PostgreSQL driver (production / Railway)
 
 # Authentication
 PyJWT>=2.12,<3
 bcrypt>=5,<6
 
 # Cryptography (ECDSA signing/verification)
-cryptography
+cryptography>=50,<51
 
 # Testing
-pytest
-pytest-asyncio
-httpx
+pytest>=9,<10
+pytest-asyncio>=1.4,<2
+httpx>=0.28,<1
+certifi>=2026.10.19
 
 # Utilities
-python-dotenv
+python-dotenv>=1.2,<2

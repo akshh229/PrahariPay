@@ -35,7 +35,5 @@ async def transaction_stream(
             # Disable buffering so the browser receives events immediately
             "Cache-Control": "no-cache",
             "X-Accel-Buffering": "no",
-            # Allow the dashboard origin to receive this stream
-            "Access-Control-Allow-Origin": "*",
         },
     )

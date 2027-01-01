@@ -54,6 +54,15 @@ def categorize_transaction(
     return SpendCategory.OTHER
 
 
+def _safe_category(cat: str | None) -> SpendCategory:
+    if not cat:
+        return SpendCategory.OTHER
+    try:
+        return SpendCategory(cat)
+    except ValueError:
+        return SpendCategory.OTHER
+
+
 def compute_spend_summary(
     db: Session, user_id: str, period: str = "monthly"
 ) -> SpendSummary:
@@ -123,7 +132,7 @@ def compute_spend_summary(
     # Build category breakdown
     breakdown = []
     for cat, amount in current_stats:
-        cat_enum = SpendCategory(cat) if cat else SpendCategory.OTHER
+        cat_enum = _safe_category(cat)
         pct = (amount / total_amount * 100) if total_amount > 0 else 0
         breakdown.append(
             CategoryBreakdown(
@@ -180,6 +189,7 @@ def generate_alerts(db: Session, user_id: str) -> List[SpendAlert]:
             continue
             
         limit = budget_map.get(cat_name)
+        cat_enum = _safe_category(cat_name)
         if limit and total > limit:
             alerts.append(
                 SpendAlert(
@@ -188,7 +198,7 @@ def generate_alerts(db: Session, user_id: str) -> List[SpendAlert]:
                     severity="high",
                     message=f"You exceeded your {cat_name} budget of ₹{limit}. Current spend: ₹{total}.",
                     created_at=utcnow().isoformat(),
-                    category=SpendCategory(cat_name),
+                    category=cat_enum,
                 )
             )
         elif limit and total > (limit * 0.85):
@@ -199,7 +209,7 @@ def generate_alerts(db: Session, user_id: str) -> List[SpendAlert]:
                     severity="medium",
                     message=f"You are nearing your {cat_name} budget (85% used).",
                     created_at=utcnow().isoformat(),
-                    category=SpendCategory(cat_name),
+                    category=cat_enum,
                 )
             )
 
@@ -238,7 +248,11 @@ def compute_confidence_score(
     )
 
     all_rows = outgoing + incoming
-    history_months = len({(tx.timestamp - start_date).days // 30 for tx in all_rows})
+    history_months = len({
+        min(lookback_months - 1, max(0, (tx.timestamp - start_date).days // 30))
+        for tx in all_rows
+        if tx.timestamp
+    })
 
     if len(outgoing) < 5 or history_months < 2:
         return CreditScoreForLenders(
@@ -267,7 +281,7 @@ def compute_confidence_score(
     for tx in incoming:
         if not tx.timestamp:
             continue
-        index = min(lookback_months - 1, (tx.timestamp - start_date).days // 30)
+        index = min(lookback_months - 1, max(0, (tx.timestamp - start_date).days // 30))
         monthly_income[index] += tx.amount
 
     total_outgoing = sum(tx.amount for tx in outgoing)

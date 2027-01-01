@@ -45,6 +45,8 @@ def receive_gossip(
         .first()
     )
     if existing:
+        if existing.source_peer_id != source_peer_id or existing.transaction_id != transaction_id:
+            raise ValueError("message_id already belongs to another receipt")
         return {
             "status": "duplicate",
             "message_id": message_id,

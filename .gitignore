@@ -30,3 +30,5 @@ test_praharipay.db
 *.log
 .venv*/
 .gradle/
+.railway/
+.railway-config-pull-*/

@@ -2,13 +2,19 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, API_TIMEOUT_MS } from './apiConfig';
 import { accessTokenFor } from './authService';
-import { saveTransaction, updateTransactions } from './ledgerService';
+import { getTransactions, saveTransaction, updateTransactions } from './ledgerService';
 
 const payments = axios.create({ baseURL: API_BASE_URL, timeout: API_TIMEOUT_MS });
 
 export async function submitOnlinePayment(transaction) {
     const accountId = await AsyncStorage.getItem('user_id');
     if (!accountId || accountId !== transaction.sender_id) throw new Error('Sign in to send payments');
+    const pending = (await getTransactions()).find(tx =>
+        tx.status === 'pending_online' && tx.sender_id === accountId &&
+        tx.receiver_id === transaction.receiver_id && tx.amount === transaction.amount &&
+        (tx.invoice_id || '') === (transaction.invoice_id || '')
+    );
+    transaction = pending ?? transaction;
     await saveTransaction({ ...transaction, status: 'pending_online', synced: false }, accountId);
     const token = await accessTokenFor(accountId);
     const payload = {

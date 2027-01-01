@@ -10,6 +10,7 @@ from datetime import timedelta
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.time import utcnow
 from app.db.models import TransactionRecord
 
 
@@ -37,9 +38,7 @@ def detect_collusion_patterns(
     Detect pairs of users with suspiciously high reciprocal transaction counts.
     Pattern: A→B and B→A both with many transactions in a short window.
     """
-    from datetime import datetime
-
-    cutoff = datetime.utcnow() - timedelta(hours=window_hours)
+    cutoff = utcnow() - timedelta(hours=window_hours)
 
     # Get all sender→receiver pairs with counts in the window
     pairs = (
@@ -94,9 +93,7 @@ def detect_circular_loops(
     Detect circular transaction chains: A→B→C→A within the time window.
     Uses a simple depth-limited graph traversal.
     """
-    from datetime import datetime
-
-    cutoff = datetime.utcnow() - timedelta(hours=window_hours)
+    cutoff = utcnow() - timedelta(hours=window_hours)
 
     edges = (
         db.query(TransactionRecord.sender_id, TransactionRecord.receiver_id)
@@ -148,9 +145,7 @@ def detect_burst_abuse(
     """
     Detect users with abnormally high transaction frequency.
     """
-    from datetime import datetime
-
-    cutoff = datetime.utcnow() - timedelta(hours=window_hours)
+    cutoff = utcnow() - timedelta(hours=window_hours)
 
     user_counts = (
         db.query(
@@ -187,9 +182,7 @@ def calculate_trust_adjustment(user_id: str, db: Session) -> float:
     Calculate a trust score adjustment based on the user's recent history.
     Positive = trustworthy, negative = risky.
     """
-    from datetime import datetime
-
-    cutoff = datetime.utcnow() - timedelta(hours=168)  # 7 days
+    cutoff = utcnow() - timedelta(hours=168)  # 7 days
 
     recent_txs = (
         db.query(TransactionRecord)

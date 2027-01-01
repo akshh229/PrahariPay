@@ -1,5 +1,0 @@
-env: load .env
-env: export EXPO_PUBLIC_API_URL EXPO_PUBLIC_USE_LAN
-Starting project at F:\PrahariPay\PrahariPay\mobile
-Starting Metro Bundler
-warning: Bundler cache is empty, rebuilding (this may take a minute)

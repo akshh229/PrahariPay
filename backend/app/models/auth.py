@@ -12,6 +12,13 @@ class UserRegister(BaseModel):
     password: str = Field(..., min_length=6, max_length=72)
     is_merchant: bool = False
 
+    @field_validator('username')
+    @classmethod
+    def validate_username(cls, value: str) -> str:
+        if value != value.strip() or '@' in value:
+            raise ValueError('Username must not contain @ or leading/trailing whitespace')
+        return value
+
     @field_validator('password')
     @classmethod
     def validate_password_bytes(cls, value: str) -> str:
@@ -43,6 +50,7 @@ class UserProfile(BaseModel):
     public_key: Optional[str] = None
     balance: float
     offline_credit_limit: float
+    offline_spent: float = 0.0
     trust_score: float
     is_merchant: bool
 

@@ -122,6 +122,7 @@ async def get_profile(current_user: User = Depends(get_current_user)):
         public_key=current_user.public_key,
         balance=current_user.balance,
         offline_credit_limit=current_user.offline_credit_limit,
+        offline_spent=float(current_user.offline_spent or 0.0),
         trust_score=current_user.trust_score,
         is_merchant=current_user.is_merchant,
     )

@@ -193,6 +193,55 @@ class TestSpendAPI:
         path = f"/api/v1/spend/seed-demo/{registered_user['user_id']}"
         assert client.post(path, headers=auth_header).status_code == 404
 
+    def test_budget_validation_and_unknown_category_resilience(self, client, db_session, registered_user, auth_header):
+        user_id = registered_user["user_id"]
+        path = f"/api/v1/spend/budget/{user_id}"
+        assert client.post(path, json={"category": "FOOD", "monthly_limit": 500}).status_code in (401, 403)
+        assert client.post(path, headers=auth_header, json={"category": "FOOD", "monthly_limit": -1}).status_code == 422
+        assert client.post(path, headers=auth_header, json={"category": "FOOD", "monthly_limit": "Infinity"}).status_code == 422
+        assert client.post(path, headers=auth_header, json={"category": "FOOD", "monthly_limit": 500}).status_code == 200
+        assert client.post(path, headers=auth_header, json={"category": "FOOD", "monthly_limit": 750}).status_code == 200
+
+        db_session.add(TransactionRecord(
+            transaction_id="tx_unknown_cat",
+            sender_id=user_id,
+            receiver_id="rec",
+            amount=100.0,
+            timestamp=utcnow(),
+            token_id="tok_unknown_cat",
+            signature="sig",
+            category="LEGACY_CUSTOM",
+            synced=True,
+        ))
+        db_session.commit()
+
+        summary = client.get(f"/api/v1/spend/summary/{user_id}", headers=auth_header)
+        assert summary.status_code == 200
+        assert summary.json()["breakdown"][0]["category"] == "OTHER"
+        assert client.get(f"/api/v1/spend/alerts/{user_id}", headers=auth_header).status_code == 200
+
+    def test_confidence_score_history_months_clamped_to_lookback(self, db_session):
+        from datetime import timedelta
+        from app.services.spend_analyzer import compute_confidence_score
+
+        user_id = "user_bucket_clamp"
+        now = utcnow()
+        for idx, offset in enumerate([0, 30, 60, 90, 120, 179]):
+            db_session.add(TransactionRecord(
+                transaction_id=f"tx_clamp_{idx}",
+                sender_id=user_id,
+                receiver_id="merchant_c",
+                amount=100.0,
+                timestamp=now - timedelta(days=offset),
+                token_id=f"tok_clamp_{idx}",
+                signature="sig",
+                category="FOOD",
+                synced=True,
+            ))
+        db_session.commit()
+        result = compute_confidence_score(db_session, user_id, lookback_months=6)
+        assert result.txn_history_months <= 6
+
 
 class TestAIInsightsAPI:
     """Tests for GET /api/v1/spend/insights/{user_id}"""

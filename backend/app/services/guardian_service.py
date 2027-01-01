@@ -64,6 +64,11 @@ def register_guardians(
         seen.add(guardian_user.id)
         resolved.append((guardian_user.id, guardian_user))
 
+    db.query(RecoveryRequest).filter(
+        RecoveryRequest.user_id == user_id,
+        RecoveryRequest.status.in_(("pending", "approved")),
+    ).update({"status": "expired", "claim_digest": None})
+
     # Revoke existing guardians
     db.query(Guardian).filter(
         Guardian.user_id == user_id, Guardian.status == "active"
@@ -109,8 +114,9 @@ def initiate_recovery(
 
     # Check user has guardians
     guardians = get_guardians(db, user_id)
-    if len(guardians) == 0:
-        raise ValueError("No guardians registered — cannot initiate recovery")
+    quorum = settings.GUARDIAN_QUORUM
+    if len({guardian.guardian_id for guardian in guardians}) < quorum:
+        raise ValueError(f"Register at least {quorum} distinct guardians before recovery")
 
     recent = db.query(RecoveryRequest).filter(
         RecoveryRequest.user_id == user_id,
@@ -127,7 +133,6 @@ def initiate_recovery(
             raise ValueError("Use a valid P-256 public key") from error
     claim_code = token_urlsafe(32)
 
-    quorum = min(settings.GUARDIAN_QUORUM, len(guardians))
     request = RecoveryRequest(
         user_id=user_id,
         required_approvals=quorum,
@@ -155,8 +160,9 @@ def approve_recovery(
         raise ValueError("Recovery request not found")
     if request.status != "pending":
         raise ValueError(f"Recovery request is already '{request.status}'")
-    if request.expires_at and request.expires_at < utcnow():
+    if request.expires_at and request.expires_at <= utcnow():
         request.status = "expired"
+        request.claim_digest = None
         db.commit()
         raise ValueError("Recovery request has expired")
 
@@ -210,6 +216,7 @@ def get_recovery_status(db: Session, recovery_id: str):
     request = db.get(RecoveryRequest, recovery_id)
     if request and request.status in ("pending", "approved") and request.expires_at and request.expires_at <= utcnow():
         request.status = "expired"
+        request.claim_digest = None
         db.commit()
     return request
 
@@ -241,6 +248,7 @@ def complete_recovery(db: Session, recovery_id: str, claim_code: str, password: 
     digest = sha256(claim_code.encode()).hexdigest()
     if (
         request is None or request.status != "approved"
+        or request.required_approvals < settings.GUARDIAN_QUORUM
         or not request.claim_digest or not compare_digest(digest, request.claim_digest)
     ):
         raise ValueError("Recovery is not approved, has expired, or the claim code is incorrect")
@@ -255,6 +263,9 @@ def complete_recovery(db: Session, recovery_id: str, claim_code: str, password: 
         raise ValueError("Recovery request is no longer available")
 
     user = db.get(User, request.user_id)
+    if user is None:
+        db.rollback()
+        raise ValueError("User not found")
     user.hashed_password = get_password_hash(password)
     user.public_key = request.new_public_key
     user.auth_version += 1

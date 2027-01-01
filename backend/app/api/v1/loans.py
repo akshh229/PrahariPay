@@ -97,6 +97,7 @@ async def list_loan_applications(
         db.query(LoanApplication)
         .filter(LoanApplication.user_id == current_user.id)
         .order_by(LoanApplication.created_at.desc())
+        .limit(500)
         .all()
     )
 

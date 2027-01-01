@@ -1,6 +1,7 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
@@ -111,6 +112,7 @@ async def set_budget(
     if existing:
         existing.monthly_limit = float(budget.monthly_limit)
         existing.updated_at = utcnow()
+        db.commit()
     else:
         new_budget = BudgetThreshold(
             user_id=user_id,
@@ -118,8 +120,23 @@ async def set_budget(
             monthly_limit=float(budget.monthly_limit),
         )
         db.add(new_budget)
-
-    db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            concurrent = (
+                db.query(BudgetThreshold)
+                .filter(
+                    BudgetThreshold.user_id == user_id,
+                    BudgetThreshold.category == budget.category.value,
+                )
+                .first()
+            )
+            if concurrent is None:
+                raise HTTPException(status_code=409, detail="Budget update conflict")
+            concurrent.monthly_limit = float(budget.monthly_limit)
+            concurrent.updated_at = utcnow()
+            db.commit()
     return {
         "status": "success",
         "message": f"Budget for {budget.category.value} set to {budget.monthly_limit}",
@@ -239,6 +256,7 @@ async def list_loan_applications_from_spend(
         db.query(LoanApplication)
         .filter(LoanApplication.user_id == current_user.id)
         .order_by(LoanApplication.created_at.desc())
+        .limit(500)
         .all()
     )
 

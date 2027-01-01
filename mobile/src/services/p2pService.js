@@ -448,9 +448,11 @@ const handleIncomingTransaction = async (base64Data, source) => {
             Number(tx.amount.toFixed(2)) !== tx.amount ||
             !Number.isFinite(Date.parse(tx.timestamp))) return;
 
-        // 4. Deduplication
+        // 4. Deduplication (transaction ID and token uniqueness)
         const existingTxs = await getTransactions();
-        const alreadyExists = existingTxs.some((existing) => existing.transaction_id === tx.transaction_id);
+        const alreadyExists = existingTxs.some(
+            (existing) => existing.transaction_id === tx.transaction_id || existing.token_id === tx.token_id
+        );
 
         if (alreadyExists) {
             stats.duplicatesDropped += 1;

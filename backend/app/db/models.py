@@ -12,6 +12,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -34,8 +35,9 @@ class User(Base):
     ppay_id = Column(String(120), unique=True, index=True)
     auth_version = Column(Integer, nullable=False, default=0, server_default='0')
     public_key = Column(Text, nullable=True)
-    balance = Column(Float, default=0.0)
-    offline_credit_limit = Column(Float, default=2000.0)
+    balance = Column(Numeric(16, 2, asdecimal=False), default=0.0)
+    offline_credit_limit = Column(Numeric(16, 2, asdecimal=False), default=2000.0)
+    offline_spent = Column(Numeric(16, 2, asdecimal=False), nullable=False, default=0.0, server_default="0")
     trust_score = Column(Float, default=1.0)
     is_merchant = Column(Boolean, default=False)
     created_at = Column(DateTime, default=utcnow)
@@ -50,7 +52,7 @@ class TransactionRecord(Base):
     receiver_id = Column(String, nullable=False, index=True)
     merchant_id = Column(String, nullable=True, index=True)
     invoice_id = Column(String, nullable=True)
-    amount = Column(Float, nullable=False)
+    amount = Column(Numeric(16, 2, asdecimal=False), nullable=False)
     timestamp = Column(DateTime, nullable=False, index=True)
     token_id = Column(String, nullable=False, index=True)
     signature = Column(Text, nullable=False)
@@ -70,7 +72,7 @@ class BudgetThreshold(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(String, nullable=False, index=True)
     category = Column(String, nullable=False)
-    monthly_limit = Column(Float, nullable=False)
+    monthly_limit = Column(Numeric(16, 2, asdecimal=False), nullable=False)
     alert_enabled = Column(Boolean, default=True)
     updated_at = Column(DateTime, default=utcnow)
 

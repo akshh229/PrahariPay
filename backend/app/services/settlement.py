@@ -29,7 +29,7 @@ def payment_signature_payload(transaction: Transaction) -> str:
         transaction.receiver_id,
         transaction.merchant_id,
         transaction.invoice_id,
-        int(transaction.amount * 100),
+        int((transaction.amount * 100).to_integral_exact()),
         transaction.timestamp.isoformat(timespec="microseconds") + "Z",
         str(transaction.token_id),
     ], separators=(",", ":"), ensure_ascii=False)
@@ -88,15 +88,17 @@ def reconcile_transaction(transaction: Transaction, db: Session, *, online: bool
         raise SettlementError(409, "Payment token has already been used")
 
     amount = transaction.amount
-    balance = cast(User.balance, Numeric(16, 2))
+    balance = cast(func.coalesce(User.balance, 0), Numeric(16, 2))
+    offline_limit = cast(func.coalesce(User.offline_credit_limit, 0), Numeric(16, 2))
+    offline_spent = cast(func.coalesce(User.offline_spent, 0), Numeric(16, 2))
     available = db.query(User).filter(
         User.id == transaction.sender_id, balance >= amount,
     )
+    updates = {User.balance: func.round(balance - amount, 2)}
     if not online:
-        available = available.filter(User.offline_credit_limit >= float(amount))
-    if available.update(
-        {User.balance: func.round(balance - amount, 2)}, synchronize_session=False,
-    ) != 1:
+        available = available.filter((offline_limit - offline_spent) >= amount)
+        updates[User.offline_spent] = func.round(offline_spent + amount, 2)
+    if available.update(updates, synchronize_session=False) != 1:
         raise SettlementError(409, "Insufficient available funds or offline credit")
 
     if db.query(User).filter(User.id == receiver.id).update(
@@ -104,7 +106,7 @@ def reconcile_transaction(transaction: Transaction, db: Session, *, online: bool
     ) != 1:
         raise SettlementError(404, "Recipient not found")
 
-    score, flags = calculate_risk_score(transaction, db)
+    score, flags = calculate_risk_score(transaction, db, online=online)
     classification = classify_risk(score)
     category = categorize_transaction(transaction.invoice_id, transaction.merchant_id, transaction.receiver_id)
     record = TransactionRecord(

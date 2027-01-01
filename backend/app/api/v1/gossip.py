@@ -1,5 +1,6 @@
 """Authenticated receipt copies for payment participants."""
 
+from decimal import Decimal
 import json
 from datetime import timedelta
 
@@ -44,7 +45,22 @@ async def submit_gossip(
             name: getattr(record, name)
             for name in Transaction.model_fields if hasattr(record, name)
         }
-        payload = Transaction.model_validate(payment).model_dump(mode="json")
+        try:
+            payload = Transaction.model_validate(payment).model_dump(mode="json")
+        except ValidationError:
+            payload = {
+                "transaction_id": record.transaction_id,
+                "sender_id": record.sender_id,
+                "receiver_id": record.receiver_id,
+                "merchant_id": record.merchant_id,
+                "invoice_id": record.invoice_id,
+                "amount": f"{Decimal(str(record.amount)):.2f}",
+                "timestamp": record.timestamp.isoformat() if record.timestamp else None,
+                "token_id": record.token_id,
+                "signature": record.signature,
+                "propagated_to_peers": record.propagated_to_peers or 0,
+                "synced": bool(record.synced),
+            }
     else:
         try:
             tx = Transaction.model_validate_json(body.payload)
@@ -69,6 +85,9 @@ async def submit_gossip(
             db, body.message_id, body.transaction_id, user.id,
             json.dumps({"receipt_v1": payload}), body.hops,
         )
+    except ValueError as error:
+        db.rollback()
+        raise HTTPException(409, str(error)) from error
     except IntegrityError as error:
         db.rollback()
         raise HTTPException(409, "Receipt reference already exists") from error

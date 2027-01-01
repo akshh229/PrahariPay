@@ -53,6 +53,7 @@ export default function Guardians() {
           verify your identity directly.
         </p>
         {notice}
+        {data && list.length < 3 && <p>Recovery activates once you have three distinct guardians.</p>}
         {data && !list.length && <Empty>No guardians yet</Empty>}
         {list.map((g) => (
           <div className="item" key={g.guardian_id}>

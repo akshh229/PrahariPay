@@ -15,6 +15,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / '.env')
 
 
+def _normalize_database_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://"):]
+    return url
+
+
 class Settings:
     PROJECT_NAME: str = "PrahariPay"
     VERSION: str = "0.2.0"
@@ -25,7 +31,7 @@ class Settings:
     supplied_secret = os.getenv("SECRET_KEY", "")
     SECRET_KEY: str = supplied_secret if len(supplied_secret) >= 32 and "change-in-production" not in supplied_secret else token_urlsafe(48)
     CORS_ORIGINS: list[str] = [
-        origin.strip()
+        origin.strip().rstrip("/")
         for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:3100").split(",")
         if origin.strip()
     ]
@@ -34,8 +40,8 @@ class Settings:
     REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv('REFRESH_TOKEN_EXPIRE_DAYS', '7'))
 
     # Database
-    DATABASE_URL: str = os.getenv(
-        "DATABASE_URL", f"sqlite:///{BASE_DIR / 'praharipay.db'}"
+    DATABASE_URL: str = _normalize_database_url(
+        os.getenv("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'praharipay.db'}"
     )
 
     # Guardian Recovery
@@ -61,6 +67,8 @@ class Settings:
         APNA_RASHI_CALLBACK_TOKEN = None
 
     def validate(self):
+        if self.ACCESS_TOKEN_EXPIRE_MINUTES <= 0 or self.REFRESH_TOKEN_EXPIRE_DAYS <= 0:
+            raise RuntimeError("Token lifetimes must be positive integers")
         if self.ENVIRONMENT == "production":
             if not self.supplied_secret or self.supplied_secret != self.SECRET_KEY:
                 raise RuntimeError("Set a production SECRET_KEY of at least 32 characters")

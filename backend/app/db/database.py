@@ -14,13 +14,15 @@ from app.core.config import settings
 from app.core.security import get_password_hash
 from app.core.time import utcnow
 
+_db_url = settings.DATABASE_URL
+if _db_url.startswith("postgres://"):
+    _db_url = "postgresql://" + _db_url[len("postgres://"):]
+_is_sqlite = _db_url.startswith("sqlite")
+
 engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=(
-        {"check_same_thread": False}
-        if settings.DATABASE_URL.startswith("sqlite")
-        else {}
-    ),
+    _db_url,
+    connect_args={"check_same_thread": False} if _is_sqlite else {},
+    pool_pre_ping=not _is_sqlite,
     echo=False,
 )
 
@@ -50,15 +52,19 @@ def init_db():
         db.query(GossipMessage).filter(GossipMessage.received_at < utcnow() - timedelta(days=30)).delete()
 
 
-def _apply_sqlite_compat_migrations():
+def _apply_compat_migrations():
     """Upgrade schemas created before these columns and indexes existed."""
     expected_columns = {
-        "users": {"ppay_id": "VARCHAR(120)", "auth_version": "INTEGER NOT NULL DEFAULT 0"},
+        "users": {
+            "ppay_id": "VARCHAR(120)",
+            "auth_version": "INTEGER NOT NULL DEFAULT 0",
+            "offline_spent": "NUMERIC(16, 2) NOT NULL DEFAULT 0",
+        },
         "recovery_requests": {"claim_digest": "VARCHAR(64)"},
         "transactions": {
             "risk_flags": "TEXT",
             "category": "VARCHAR",
-            "created_at": "DATETIME",
+            "created_at": "TIMESTAMP",
         }
     }
 
@@ -80,10 +86,6 @@ def _apply_sqlite_compat_migrations():
             ("budget_thresholds", "user_id, category"),
             ("recovery_approvals", "recovery_id, guardian_id"),
         ):
-            # Retain the latest entry when an older database contains duplicate rows.
-            conn.execute(text(
-                f"DELETE FROM {table} WHERE id NOT IN (SELECT MAX(id) FROM {table} GROUP BY {keys})"
-            ))
             conn.execute(text(
                 f"CREATE UNIQUE INDEX IF NOT EXISTS uq_{table}_pair ON {table} ({keys})"
             ))

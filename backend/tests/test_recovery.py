@@ -227,18 +227,23 @@ class TestRecoveryFlow:
 
 
 
-def test_guardian_recovery_restores_access_and_revokes_old_session(client, registered_user, merchant_user, auth_header, merchant_header):
+def test_guardian_recovery_restores_access_and_revokes_old_session(client, registered_user, auth_header):
+    guardians = [register_user(client, f"claim_guardian_{index}") for index in range(3)]
     assert client.post("/api/v1/register-guardians", headers=auth_header, json={
-        "guardian_ids": [merchant_user["user_id"]],
+        "guardian_ids": [guardian["user_id"] for guardian in guardians],
     }).status_code == 200
     payload = {"user_id": registered_user["user_id"]}
     first = client.post("/api/v1/initiate-recovery", json=payload).json()
     second = client.post("/api/v1/initiate-recovery", json=payload).json()
     request_path = f"/api/v1/recovery/{first['recovery_id']}"
     assert client.get(request_path).json()["status"] == "pending"
-    approve = client.post("/api/v1/approve-recovery", headers=merchant_header, json={
-        "recovery_id": first["recovery_id"],
-    })
+    for guardian in guardians:
+        approve = client.post(
+            "/api/v1/approve-recovery",
+            headers={"Authorization": f"Bearer {guardian['access_token']}"},
+            json={"recovery_id": first["recovery_id"]},
+        )
+        assert approve.status_code == 200
     assert approve.json()["status"] == "approved"
     complete = {
         "recovery_id": first["recovery_id"],
@@ -253,3 +258,21 @@ def test_guardian_recovery_restores_access_and_revokes_old_session(client, regis
     assert client.get("/api/v1/auth/profile", headers=auth_header).status_code == 401
     assert client.post("/api/v1/complete-recovery", json=complete).status_code == 400
     assert client.post("/api/v1/auth/refresh", json={"refresh_token": registered_user["refresh_token"]}).status_code == 401
+
+
+def test_reregistering_guardians_expires_pending_and_clears_claim(client, registered_user, auth_header, db_session):
+    from app.db.models import RecoveryRequest
+
+    guardians = [register_user(client, f"rot_guardian_{index}") for index in range(3)]
+    assert client.post("/api/v1/register-guardians", headers=auth_header, json={
+        "guardian_ids": [g["user_id"] for g in guardians],
+    }).status_code == 200
+    started = client.post("/api/v1/initiate-recovery", json={"user_id": registered_user["user_id"]}).json()
+
+    assert client.post("/api/v1/register-guardians", headers=auth_header, json={
+        "guardian_ids": [g["user_id"] for g in guardians[:2]],
+    }).status_code == 200
+    req = db_session.get(RecoveryRequest, started["recovery_id"])
+    assert req.status == "expired"
+    assert req.claim_digest is None
+    assert client.post("/api/v1/initiate-recovery", json={"user_id": registered_user["user_id"]}).status_code == 400

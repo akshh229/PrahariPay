@@ -55,7 +55,10 @@ def get_transaction_summary(merchant_id: str, db: Session) -> dict:
     total_amount = (
         base.with_entities(func.coalesce(func.sum(TransactionRecord.amount), 0)).scalar()
     )
-    flagged = base.filter(TransactionRecord.classification != "Valid").count()
+    flagged = base.filter(
+        TransactionRecord.classification.isnot(None),
+        TransactionRecord.classification.notin_(("Valid", "normal")),
+    ).count()
 
     return {
         "merchant_id": merchant_id,

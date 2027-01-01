@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.db.models import TransactionRecord, UsedToken
 
 
-def calculate_risk_score(transaction, db: Session) -> tuple[float, list[str]]:
+def calculate_risk_score(transaction, db: Session, *, online: bool = False) -> tuple[float, list[str]]:
     """
     Calculate a composite risk score for a transaction.
     Returns (score, list_of_flags).
@@ -60,12 +60,12 @@ def calculate_risk_score(transaction, db: Session) -> tuple[float, list[str]]:
         )
         .scalar()
     )
-    if (recent_total + float(transaction.amount)) > settings.VELOCITY_AMOUNT_THRESHOLD:
+    if (float(recent_total) + float(transaction.amount)) > settings.VELOCITY_AMOUNT_THRESHOLD:
         risk_score += 0.2
         flags.append("VELOCITY_EXCEEDED")
 
     # ── 5. Low Peer Propagation ──────────────────────────────────
-    if transaction.propagated_to_peers == 0:
+    if not online and transaction.propagated_to_peers == 0:
         risk_score += 0.1
         flags.append("NO_PEER_PROPAGATION")
 

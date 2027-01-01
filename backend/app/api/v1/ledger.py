@@ -41,17 +41,13 @@ async def get_ledger(
             detail="You can only access your own transaction ledger",
         )
 
-    rows = (
-        db.query(TransactionRecord)
-        .filter(
-            (TransactionRecord.sender_id == user_id)
-            | (TransactionRecord.receiver_id == user_id),
-            True if before_id is None else TransactionRecord.id < before_id,
-        )
-        .order_by(TransactionRecord.id.desc())
-        .limit(limit + 1)
-        .all()
+    query = db.query(TransactionRecord).filter(
+        (TransactionRecord.sender_id == user_id)
+        | (TransactionRecord.receiver_id == user_id)
     )
+    if before_id is not None:
+        query = query.filter(TransactionRecord.id < before_id)
+    rows = query.order_by(TransactionRecord.id.desc()).limit(limit + 1).all()
 
     transactions = []
     for r in rows[:limit]:

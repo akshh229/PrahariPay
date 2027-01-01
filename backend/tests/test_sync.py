@@ -90,3 +90,77 @@ def test_merchant_history_requires_owner(client, funded_sender, merchant_user, m
     assert client.get(path).status_code in (401, 403)
     assert client.get(path, headers=auth_header).status_code == 403
     assert client.get(path, headers=merchant_header).json()["transactions"][0]["transaction_id"] == tx["transaction_id"]
+
+
+def test_online_payment_skips_no_peer_flag_and_credits_null_balance(
+    client, funded_sender, merchant_user, auth_header, merchant_header, db_session,
+):
+    receiver = db_session.get(User, merchant_user["user_id"])
+    receiver.balance = None
+    db_session.commit()
+
+    resp = client.post("/api/v1/payments", headers=auth_header, json={
+        "transaction_id": str(uuid4()),
+        "receiver_id": receiver.id,
+        "amount": "25.50",
+    })
+    assert resp.status_code == 200, resp.text
+    assert "NO_PEER_PROPAGATION" not in resp.json()["risk_flags"]
+    db_session.refresh(receiver)
+    assert receiver.balance == 25.5
+
+
+def test_merchant_summary_excludes_normal_from_flagged(
+    client, db_session, merchant_user, merchant_header,
+):
+    db_session.add(TransactionRecord(
+        transaction_id=str(uuid4()),
+        sender_id="payer_x",
+        receiver_id=merchant_user["user_id"],
+        merchant_id=merchant_user["user_id"],
+        amount=100.0,
+        timestamp=utcnow(),
+        token_id=str(uuid4()),
+        signature="demo_signature",
+        classification="normal",
+        synced=True,
+    ))
+    db_session.commit()
+
+    resp = client.get(f"/api/v1/merchant/{merchant_user['user_id']}/summary", headers=merchant_header)
+    assert resp.status_code == 200
+    assert resp.json()["total_transactions"] == 1
+    assert resp.json()["flagged_transactions"] == 0
+
+
+def test_offline_credit_limit_is_cumulative_and_online_is_separate(
+    client, funded_sender, merchant_user, auth_header, db_session,
+):
+    sender, key = funded_sender
+    sender.balance = 30_000
+    sender.offline_credit_limit = 1_000
+    sender.offline_spent = 0
+    db_session.commit()
+
+    first = signed_payment(sender, merchant_user["user_id"], key, amount="600.00")
+    second = signed_payment(sender, merchant_user["user_id"], key, amount="500.00")
+    assert client.post("/api/v1/sync", json=[first], headers=auth_header).status_code == 200
+    assert client.post("/api/v1/sync", json=[second], headers=auth_header).status_code == 409
+
+    db_session.refresh(sender)
+    assert sender.offline_spent == 600.0
+    assert sender.balance == 29_400.0
+
+    # Online payment does not consume offline_spent allowance
+    online = client.post("/api/v1/payments", headers=auth_header, json={
+        "transaction_id": str(uuid4()),
+        "receiver_id": merchant_user["user_id"],
+        "amount": "2000.00",
+    })
+    assert online.status_code == 200, online.text
+    db_session.refresh(sender)
+    assert sender.offline_spent == 600.0
+    assert sender.balance == 27_400.0
+
+    profile = client.get("/api/v1/auth/profile", headers=auth_header).json()
+    assert profile["offline_spent"] == 600.0

@@ -36,6 +36,14 @@ class TestRegistration:
         )
         assert resp.status_code == 422
 
+    def test_register_rejects_at_or_whitespace_username(self, client):
+        for bad_name in ("alice@ppay", " alice", "alice "):
+            resp = client.post(
+                "/api/v1/auth/register",
+                json={"username": bad_name, "password": "password123"},
+            )
+            assert resp.status_code == 422
+
     def test_register_merchant(self, client):
         resp = client.post(
             "/api/v1/auth/register",

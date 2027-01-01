@@ -32,7 +32,7 @@ def profile(user: User) -> dict:
         "user_id": user.id,
         "username": user.username,
         "full_name": user.username,
-        "ppay_id": user.ppay_id or f"{user.username}@ppay",
+        "ppay_id": user.ppay_id or f"{user.username.lower()}@ppay",
         "is_merchant": user.is_merchant,
         "trust_score": user.trust_score,
     }

@@ -100,8 +100,6 @@ export default function SendPpayScreen({ navigation }) {
                 invoice_id: note.trim() || null,
                 amount: parsedAmount,
                 timestamp: nowIso,
-                token_id: generateUUID(),
-                signature: '',
                 propagated_to_peers: 0,
                 synced: false,
             };
@@ -119,7 +117,7 @@ export default function SendPpayScreen({ navigation }) {
 
         } catch (error) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert('Send failed', getPpayErrorMessage(error, 'Payment not confirmed. Check Sync for any pending payment before trying again.'));
+            Alert.alert('Payment not confirmed', getPpayErrorMessage(error, 'Payment not confirmed. Check Sync for any pending payment before trying again.'));
         } finally {
             setSending(false);
         }
@@ -172,8 +170,6 @@ export default function SendPpayScreen({ navigation }) {
                         />
                     </View>
 
-                    <View style={styles.p2pStatusRow}>
-                    </View>
 
                     <View style={styles.formArea}>
                         <View style={styles.inputGroup}>

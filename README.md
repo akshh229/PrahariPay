@@ -260,7 +260,7 @@ uvicorn main:app --reload
 
 ### Demo Users (Auto-Seeded)
 
-When `DEMO_SEED_ENABLED=true` (default), the backend auto-seeds demo users and random transaction activity.
+Set `DEMO_SEED_ENABLED=true` only with a separate local demo database. The default is `false`. The web demo uses browser-local sample data.
 
 Use any of these credentials:
 
@@ -270,7 +270,7 @@ Use any of these credentials:
 - Username: `demo_charlie` | Password: `demo1234`
 - Username: `demo_diana` | Password: `demo1234`
 
-To disable demo seeding, set `DEMO_SEED_ENABLED=false` in your environment.
+New registrations start with zero balance. Use the isolated demo for funded test accounts. Production requires `APP_ENV=production`, a unique `SECRET_KEY`, and `CORS_ORIGINS` for the deployed web origin. Configure `APNA_RASHI_CALLBACK_TOKEN` on the backend and partner only.
 
 🧪 Demo Flow
 
