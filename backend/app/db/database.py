@@ -16,7 +16,9 @@ from app.core.time import utcnow
 
 _db_url = settings.DATABASE_URL
 if _db_url.startswith("postgres://"):
-    _db_url = "postgresql://" + _db_url[len("postgres://"):]
+    _db_url = "postgresql+psycopg2://" + _db_url[len("postgres://"):]
+elif _db_url.startswith("postgresql://"):
+    _db_url = "postgresql+psycopg2://" + _db_url[len("postgresql://"):]
 _is_sqlite = _db_url.startswith("sqlite")
 
 engine = create_engine(
